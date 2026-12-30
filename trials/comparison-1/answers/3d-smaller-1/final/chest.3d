@@ -1,0 +1,51 @@
+# A chest of drawers, seen from outside
+model Chest
+  about: a chest of drawers, seen from outside, the drawers being only fronts
+  left and right: as you face it
+
+  sizes:
+    width: 900 mm
+    depth: 450 mm
+    height: 1000 mm
+    drawers: 4
+    drawer height: worked out
+
+  part left side: a box, 18 mm wide, height high
+  part right side: a box, 18 mm wide, height high
+  part top board: a box, 18 mm high
+  part bottom board: a box, 18 mm high
+  part back panel: a box, 8 mm deep
+  part drawer front {n}, for n from 1 to drawers: a box, 18 mm deep, drawer height high
+
+  relations:
+    right side's right is width right of left side's left
+    right side's bottom is level with left side's bottom
+    right side's top is level with left side's top
+    right side's front and back are level with left side's
+
+    top board's left touches left side's right
+    top board's right touches right side's left
+    top board's top is level with left side's top
+    top board's front and back are level with left side's
+
+    bottom board's left touches left side's right
+    bottom board's right touches right side's left
+    bottom board's bottom is 70 mm above left side's bottom
+    bottom board's front and back are level with left side's
+
+    back panel's left touches left side's right
+    back panel's right touches right side's left
+    back panel's top touches top board's bottom
+    back panel's bottom touches bottom board's top
+    back panel's back is level with left side's back
+
+    drawer front 1's bottom is level with bottom board's bottom
+    drawer front {n}'s bottom is 4 mm above drawer front {n - 1}'s top, for n from 2 to drawers
+    the last drawer front's top is 4 mm below left side's top
+    drawer front {n}'s left is 2 mm inside left side's left, for n from 1 to drawers
+    drawer front {n}'s right is 2 mm inside right side's right, for n from 1 to drawers
+    drawer front {n}'s back touches left side's front, for n from 1 to drawers
+    drawer front {n}'s front is depth in front of back panel's back, for n from 1 to drawers
+
+  expect:
+    overall: 900 mm wide, 450 mm deep, 1000 mm high

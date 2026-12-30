@@ -219,3 +219,8 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    was misled, but "level with the room's front" sounds like a height.
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
+7. **Checks of places that are not exact:** "the first tread's front is at least 0 mm
+   behind the floor's front". A builder in comparison 1 wanted one and could only
+   compare amounts.
+8. **What holds a part up** is physics (G8), and not said here. But a part that touches
+   nothing is geometry, and could be pointed out.

@@ -1,0 +1,30 @@
+# A bookcase, 1000 wide, 300 deep, 1800 high
+# The description's 400 mm clear space cannot hold with the 80 mm underside,
+# the 1800 mm height and the top shelf level with the sides; here it is worked out.
+model Bookcase
+  about: a bookcase with five shelves
+  left and right: as you face it
+
+  sizes:
+    gap: worked out
+
+  part left side: a box, 22 mm wide, 300 mm deep, 1800 mm high
+  part right side: a box, 22 mm wide, 300 mm deep, 1800 mm high
+  part shelf {n}, for n from 1 to 5: a box, 22 mm high
+
+  relations:
+    right side's right is 1000 mm right of left side's left
+    right side's bottom is level with left side's bottom
+    right side's top is level with left side's top
+    right side's front and back are level with left side's
+
+    shelf {n}'s left touches left side's right, for n from 1 to 5
+    shelf {n}'s right touches right side's left, for n from 1 to 5
+    shelf {n}'s front and back are level with left side's, for n from 1 to 5
+    shelf 1's bottom is 80 mm above left side's bottom
+    shelf {n}'s bottom is gap above shelf {n - 1}'s top, for n from 2 to 5
+    the last shelf's top is level with left side's top
+
+  expect:
+    overall: 1000 mm wide, 300 mm deep, 1800 mm high
+    gap is 402.5 mm

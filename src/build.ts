@@ -9,7 +9,7 @@ import { type Amount, isA, readAmount } from "./units.ts";
 export interface Size extends SizeLine { changed: boolean }
 export interface Part { name: string; at: number; dimensions: { by: Term; which: Dimension["which"] }[]; madeOf?: Material }
 export interface Rule { sentence: Sentence; text: string; at: number; because?: string }
-export interface Overall { wide: Amount; deep: Amount; high: Amount; text: string; at: number }
+export interface Overall { wide: Term; deep: Term; high: Term; text: string; at: number }
 
 export interface Model {
   name: string; at: number; about?: string; left: Left; leftSaid: boolean;
@@ -67,6 +67,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   }
 
   const parts: Part[] = [];
+  const none = new Map<string, string>(); // a pattern that makes nothing, which is fine until one of them is needed
   const unmade: string[] = []; // parts that could not be made, for a reason already told
   const lastOf = new Map<string, string>(); // "shelf" is a pattern, and its last is "shelf 5"
   const raw: { said: Said; its?: string; n?: number; slot?: Pattern }[] = [];
@@ -79,6 +80,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     const before = problems.length;
     const through = each(p.pattern);
     if (problems.length > before) unmade.push(p.name.replace(/\s*\{[^}]*\}/, ""));
+    else if (!through.length) none.set(p.name.replace(/\s*\{[^}]*\}/, ""), `from ${wholeNumber(p.pattern!.from, count)} to ${wholeNumber(p.pattern!.to, count)}`);
     for (const n of through) {
       const made = filled(p.name, p.pattern, n, p.at);
       const same = parts.find((x) => x.name === made);
@@ -121,7 +123,9 @@ export function build(models: Definition[], name: string, changes: Change[] = []
       if (why !== undefined || "problem" in got) {
         failed = true;
         const known = unmade.some((u) => new RegExp(`\\b${u}\\b`).test(text)) && /there is no part/.test(why ?? "");
-        if (!known) wrong(why!, said.at);
+        const empty = /there is no part/.test(why ?? "") && [...none].find(([u]) => new RegExp(`\\b${u}\\b`).test(text));
+        if (empty) wrong(`There is no "${empty[0]}", as its pattern goes ${empty[1]}, and this needs one.`, said.at);
+        else if (!known) wrong(why!, said.at);
         return [];
       }
       return [{ sentence: got.sentence, text: tidy(text, its), at: said.at, ...(said.because ? { because: said.because } : {}) }];
@@ -152,9 +156,8 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   const expect = own.expect.flatMap((r): (Rule | Overall)[] => {
     const o = /^overall:\s*(.+) wide, (.+) deep, (.+) high$/.exec(r.text);
     if (!o) return /^overall/.test(r.text) ? (wrong(`The overall size is written "overall: 800 mm wide, 286 mm deep, 1800 mm high".`, r.at), []) : rules(r, "check");
-    const [wide, deep, high] = o.slice(1).map((x) => readAmount(x.split(/\s+/)));
-    if (wide?.kind !== "length" || deep?.kind !== "length" || high?.kind !== "length") return wrong(`"${r.text}" needs three lengths.`, r.at), [];
-    return [{ wide, deep, high, text: r.text, at: r.at }];
+    const [wide, deep, high] = o.slice(1).map((x) => length(x, r.at));
+    return wide && deep && high ? [{ wide, deep, high, text: r.text, at: r.at }] : [];
   });
 
   if (problems.length) return { problems };

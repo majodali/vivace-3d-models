@@ -1,0 +1,59 @@
+# A table: four legs, four rails under the top
+model Table
+  about: a table with four legs and four rails under the top
+  left and right: as you face it
+
+  sizes:
+    length: 1600 mm
+    depth: 800 mm
+    height: 740 mm
+
+  part table top: a box, length wide, depth deep, 30 mm high
+
+  part front left leg: a box, 70 mm wide, 70 mm deep
+  part front right leg: a box, 70 mm wide, 70 mm deep
+  part back left leg: a box, 70 mm wide, 70 mm deep
+  part back right leg: a box, 70 mm wide, 70 mm deep
+
+  part front rail: a box, 20 mm deep, 100 mm high
+  part back rail: a box, 20 mm deep, 100 mm high
+  part left rail: a box, 20 mm wide, 100 mm high
+  part right rail: a box, 20 mm wide, 100 mm high
+
+  relations:
+    front left leg's left is 40 mm inside table top's left
+    front left leg's front is 40 mm inside table top's front
+    front right leg's right is 40 mm inside table top's right
+    front right leg's front is 40 mm inside table top's front
+    back left leg's left is 40 mm inside table top's left
+    back left leg's back is 40 mm inside table top's back
+    back right leg's right is 40 mm inside table top's right
+    back right leg's back is 40 mm inside table top's back
+    front left leg's top touches table top's bottom
+    front right leg's top touches table top's bottom
+    back left leg's top touches table top's bottom
+    back right leg's top touches table top's bottom
+    front right leg's bottom is level with front left leg's bottom
+    back left leg's bottom is level with front left leg's bottom
+    back right leg's bottom is level with front left leg's bottom
+    table top's top is height above front left leg's bottom
+
+    front rail's top touches table top's bottom
+    front rail's left touches front left leg's right
+    front rail's right touches front right leg's left
+    front rail's front is 10 mm behind front left leg's front
+    back rail's top touches table top's bottom
+    back rail's left touches back left leg's right
+    back rail's right touches back right leg's left
+    back rail's back is 10 mm in front of back left leg's back
+    left rail's top touches table top's bottom
+    left rail's front touches front left leg's back
+    left rail's back touches back left leg's front
+    left rail's left is 10 mm right of front left leg's left
+    right rail's top touches table top's bottom
+    right rail's front touches front right leg's back
+    right rail's back touches back right leg's front
+    right rail's right is 10 mm left of front right leg's right
+
+  expect:
+    overall: 1600 mm wide, 800 mm deep, 740 mm high

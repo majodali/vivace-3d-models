@@ -1,0 +1,34 @@
+model Sofa
+  left and right: its own
+
+  sizes:
+    width: 2600 mm
+    footrest depth: 700 mm
+
+  part left arm: a box, 200 mm wide, 950 mm deep, 620 mm high
+  part right arm: a box, 250 mm wide, 950 mm deep, 620 mm high
+    its right is width right of the left arm's left
+    its front, back and bottom are level with the left arm's
+
+  part backrest: a box, 220 mm deep, 850 mm high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its back and bottom are level with the left arm's
+
+  part seat: a box, 430 mm high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its front and bottom are level with the left arm's
+    its back touches the backrest's front
+
+  part footrest: a box, 900 mm wide, footrest depth deep, 430 mm high
+    its back touches the left arm's front
+    its left is level with the left arm's left
+    its bottom is level with the left arm's bottom
+
+  part side table: a box, 400 mm wide, 350 mm deep, 500 mm high
+    its left touches the right arm's right
+    its back and bottom are level with the right arm's
+
+  expect:
+    overall: 3000 mm wide, 1650 mm deep, 850 mm high

@@ -1,0 +1,42 @@
+# A corner sofa, with a footrest and a side table
+model Sofa
+  about: a corner sofa, with a footrest and a side table
+  left and right: its own
+
+  sizes:
+    width: 2600 mm
+    footrest depth: 700 mm
+
+  part left arm: a box, 200 mm wide, 950 mm deep, 620 mm high
+  part right arm: a box, 250 mm wide, 950 mm deep, 620 mm high
+  part backrest: a box, 220 mm deep, 850 mm high
+  part seat: a box, 430 mm high
+  part footrest: a box, 900 mm wide, footrest depth deep, 430 mm high
+  part side table: a box, 400 mm wide, 350 mm deep, 500 mm high
+
+  relations:
+    right arm's right is width right of left arm's left
+    right arm's front and back are level with left arm's
+    right arm's bottom is level with left arm's bottom
+
+    backrest's left touches left arm's right
+    backrest's right touches right arm's left
+    backrest's back is level with left arm's back
+    backrest's bottom is level with left arm's bottom
+
+    seat's left touches left arm's right
+    seat's right touches right arm's left
+    seat's front is level with left arm's front
+    seat's back touches backrest's front
+    seat's bottom is level with left arm's bottom
+
+    footrest's left is level with left arm's left
+    footrest's back touches left arm's front
+    footrest's bottom is level with left arm's bottom
+
+    side table's left touches right arm's right
+    side table's back is level with left arm's back
+    side table's bottom is level with left arm's bottom
+
+  expect:
+    overall: 3000 mm wide, 1650 mm deep, 850 mm high

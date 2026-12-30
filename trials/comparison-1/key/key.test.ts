@@ -31,3 +31,11 @@ test("what is wrong is marked wrong", () => {
   assert.match(marked("chest", "part back panel", "part rear panel"), /^cannot be read|missing back panel; not asked for rear panel/);
   assert.match(marked("steps", "    the landing's top is rise above the last tread's top\n", ""), /^open/);
 });
+
+test("what the builders wrote is still read, and still right", () => {
+  for (const who of ["3d-larger", "3d-smaller-1", "3d-smaller-2"])
+    for (const draft of ["first", "final"])
+      for (const [thing, k] of Object.entries(right))
+        for (const change of [{}, ...k.changed] as Record<string, number>[])
+          assert.equal(compare(from3d(fileURLToPath(new URL(`../answers/${who}/${draft}/${thing}.3d`, import.meta.url)), change), k.parts({ ...k.given, ...change })), "", `${who}, ${draft}, ${thing}`);
+});

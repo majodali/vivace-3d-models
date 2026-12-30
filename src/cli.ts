@@ -60,7 +60,7 @@ if (command === "view") {
     console.log([`${file}: cannot be read`, "", "Problems", ...problems.sort((a, b) => a.at[0]! - b.at[0]!).map(problem)].join("\n"));
     process.exit(2);
   }
-  if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.`);
+  if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.${changes.length ? ` If "${only}" belongs to a change, put the whole change in quotes: --with "height: 900 mm".` : ""}`);
   if (changes.length && !only) only = models[0]!.name;
   const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes));
   console.log(reports.map((r) => tell(r, source, parts)).join("\n\n\n"));

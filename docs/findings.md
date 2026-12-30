@@ -78,3 +78,20 @@ One unit left out was told three times. Now a relation that is missing is taken 
 it has been told, so that what only follows from it is not told as well, and a line that
 fails only because an earlier one did says nothing. Each of the 28 broken texts in
 [broken.test.ts](../test/broken.test.ts) is told at its cause.
+
+## F11. Agents can write it, and on boxes are no more accurate with it than with CadQuery
+
+[Comparison 1](../trials/comparison-1/results.md): six agents, six things. All six ended with
+every part in its place at every size, on both sides. The smaller model took about 1.8 times as
+long with this notation. The things were too easy to tell the two apart, and nothing here
+is a reason to choose this for accuracy. That is still to be shown, on harder things.
+
+What did differ is who finds a description that contradicts itself. Here the tool refuses it, with
+the lines and the amount. In CadQuery the first drafts of two of three builders hid it in a sum,
+and it came out because the builders took care to say so.
+
+## F12. "Sound" says less than it sounds like
+
+Steps with nothing under them, and a table resting on its rails with its legs in the air, are
+sound: everything is settled, and nothing overlaps. Two of three builders pointed at this. So the
+reference says what is not looked at, and the tool may have to.

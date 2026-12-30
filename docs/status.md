@@ -9,14 +9,19 @@
 | 1. Charter, core model, examples | **Done.** Eleven examples; every number in them built by hand and tested |
 | 2. Reading trial | **Done**, 61 of 62 right, faults mended ([results](../trials/reading-1/results.md)). The mended texts have not been read again |
 | 3. Prototype, slice 1: the Bookshelf | **Done, for review.** From text to a page in which its sizes and its text can be changed ([reference.md](reference.md)) |
-| 4. Comparison with CadQuery | Next. See below |
-| 5. Slice 2: the Keepsake box | Not started. Cutting, a hinge, a second engine |
+| 4. Comparison with CadQuery, on boxes | **Done.** Agents can write the notation. No difference in accuracy, and the smaller model was slower with ours ([results](../trials/comparison-1/results.md)) |
+| 5. Slice 2: the Keepsake box | Next. Cutting, a hinge, a second engine |
 | 6. Larger solver, exports, links | Not started |
 
 Slice 1 reads boxes, and relations along the three directions. It has its own exact solver
 and uses no geometry engine; OpenCascade is used to test it.
 
 ## For the maintainer
+
+**Asked:** should the tool point out a part that touches nothing? Two of the three builders who
+used the notation objected that steps hanging in the air are "sound". What holds a part up is
+physics (G8), but touching nothing is geometry. *Recommended:* yes, as a remark that leaves the model
+sound, since a molecule or an exploded view is meant to be like that.
 
 **Chosen while building, open to correction:**
 
@@ -42,7 +47,7 @@ and uses no geometry engine; OpenCascade is used to test it.
 
 ## Next
 
-1. The comparison, small at first: a few tasks made only of boxes, the same for both, marked
-   by where the parts are. CadQuery is known to agents from their training and this is not,
-   so this side needs the reference, and the results have to say so.
-2. Slice 2, the Keepsake box.
+1. Slice 2, the Keepsake box: cutting, a hinge, a check at every angle, a second engine.
+2. A second comparison, on things with cuts and joints, and on changing somebody else's model. The
+   first was too easy to show a difference. It should be run where this repository's instructions
+   do not reach the builders.

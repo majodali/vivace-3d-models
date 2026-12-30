@@ -74,13 +74,13 @@ apart from `part` and `with`:
 | | |
 |---|---|
 | `about:` | What it is, for a reader |
-| `left and right:` | Whose: `as you face it`, which is taken if nothing is said, or `its own` ([model.md, 4.1](model.md#41-whose-left-viewpoints)) |
+| `left and right:` | Whose: `as you face it`, which is taken if nothing is said, or `its own`, those of someone sitting in it or of the thing itself, looking out of its front ([model.md, 4.1](model.md#41-whose-left-viewpoints)) |
 | `sizes:` | `NAME: AMOUNT`, or `NAME: worked out`. A length or a count |
 | `made of:` | `NAME, DENSITY`. Of all parts, or beneath a part of that one |
 | `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
 | `relations:` | What settles sizes and places. The same can stand beneath a part, where `its` and `it` are that part |
 | `must hold:` | Tested in every version. Settles nothing |
-| `expect:` | True of the model as written, to the digits written: 413 mm is said of 412.5, and 412.4 is not |
+| `expect:` | True of the model as written, to the digits written: 413 mm is said of 412.5, and 412.4 is not. Settles nothing either |
 | `refused:` | A version that is to fail, and why. If it fails for another reason, that is told |
 | `with SIZE: AMOUNT` | In a version of another model, the one thing it changes |
 
@@ -93,7 +93,8 @@ is a name, and `left` is not.
 
 **A pattern** is `for n from A to B`, on a part or a sentence. A and B are whole numbers,
 sizes that are counts, or those and one number more or less. `{n}`, `{n - 1}` and
-`{n + 1}` are filled in. `the last shelf` is the last one made.
+`{n + 1}` are filled in. `the last shelf` is the last one made. From 1 to 0 makes none, which is
+fine as long as no sentence needs one.
 
 ## Sentences
 
@@ -124,6 +125,9 @@ A sentence is read in every way it can be. If there are two, it is refused and b
 | **cannot be read** | With the line, and the name that was probably meant |
 
 Two parts that overlap are always wrong here. Excusing a pair is not read yet.
+
+**What it does not look at.** Whether anything holds a part up. A tread that hangs in the air is
+as sound as one that stands on something.
 
 **What it rests on.** Amounts are fractions, and the relations are equations solved
 exactly, so nothing is lost to rounding: a failure by a thousandth of a millimetre is

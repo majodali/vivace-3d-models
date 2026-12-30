@@ -34,6 +34,7 @@ const cases: Record<string, [what: string, from: string | RegExp, to: string, to
     ["a letter left out", "plinth above", "plint above", ["cannot be read", `"shelf 1's bottom is plint above the left side's bottom" cannot be read: there is no size called "plint". Is it "plinth" that is meant? [line 35]`]],
     ["a pattern that starts too soon", "from 2 to", "from 1 to", ["cannot be read", `"shelf 1's bottom is gap above shelf 0's top" cannot be read: there is no part called "shelf 0". Is it "shelf 1" that is meant? [line 36]`]],
     ["no number in the name", "shelf {n},", "shelf,", ["cannot be read", `Every part this makes is called "shelf". Put the number in its name, as in "shelf {n}". [line 23]`]],
+    ["a pattern of none, where one is needed", "shelves: 5", "shelves: 0", ["cannot be read", `There is no "shelf", as its pattern goes from 1 to 0, and this needs one. [lines 35, 37]`]],
     ["two of one name", "part back panel", "part left side", ["cannot be read", `There are two parts called "left side". [lines 17, 28]`]],
     ["an unknown part", "the left side's right\n    its right", "the left panel's right\n    its right", ["cannot be read", `"its left touches the left panel's right" cannot be read: there is no part called "left panel". [line 24]`]],
   ],
@@ -53,6 +54,8 @@ const cases: Record<string, [what: string, from: string | RegExp, to: string, to
     ["a number that is out by its last digit", "gap is 412.5 mm", "gap is 412.4 mm", ["sound", "gap is 412.4 mm: gap is 412.5 mm, and not 412.4 mm [line 46]"]],
     ["fewer digits are fine", "gap is 412.5 mm", "gap is 413 mm", ["sound"]],
     ["refused, for another reason", "because: gap is 228 mm, and must be at least 250 mm", "because: it falls over", ["sound", "with shelves: 8: it is refused, and for another reason than the one given: gap is 228 mm, and must be at least 250 mm [line 51]"]],
+    ["overall, by the names of sizes", "overall: 800 mm wide, 286 mm deep, 1800 mm high", "overall: width wide, depth deep, height high", ["sound", "overall: width wide, depth deep, height high: it is 800 mm wide, 286 mm deep, 1800 mm high [line 47]"]],
+    ["overall, by a name there is not", "overall: 800 mm wide, 286", "overall: widht wide, 286", ["cannot be read", `There is no size called "widht". Is it "width" that is meant? [line 47]`]],
     ["to be refused, and good", "with shelves: 8", "with shelves: 4", ["sound", "with shelves: 4: nothing is wrong with it [line 51]"]],
   ],
   "what this version does not read is refused, never passed over": [

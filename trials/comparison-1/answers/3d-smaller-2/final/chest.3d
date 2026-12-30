@@ -1,0 +1,52 @@
+# A chest of drawers, seen from outside: the drawers are only fronts
+model Chest
+  about: a chest of drawers, seen from outside, with drawer fronts only
+  left and right: as you face it
+
+  sizes:
+    width: 900 mm
+    depth: 450 mm
+    height: 1000 mm
+    drawers: 4
+    drawer height: worked out
+
+  part left side: a box, 18 mm wide, height high
+  part right side: a box, 18 mm wide
+    its right is width right of the left side's left
+    its front, back, top and bottom are level with the left side's
+
+  part top board: a box, 18 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its top is level with the left side's top
+    its front and back are level with the left side's
+
+  part bottom board: a box, 18 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its bottom is 70 mm above the left side's bottom
+    its front and back are level with the left side's
+
+  part back panel: a box, 8 mm deep
+    its left touches the left side's right
+    its right touches the right side's left
+    its top touches the top board's bottom
+    its bottom touches the bottom board's top
+    its back is level with the left side's back
+
+  part drawer front {n}, for n from 1 to drawers: a box, 18 mm deep, drawer height high
+    its back touches the left side's front
+    its left is 2 mm inside the left side's left
+    its right is 2 mm inside the right side's right
+
+  relations:
+    left side's back is depth behind drawer front 1's front
+    drawer front 1's bottom is level with bottom board's bottom
+    drawer front {n}'s bottom is 4 mm above drawer front {n - 1}'s top, for n from 2 to drawers
+    the last drawer front's top is 4 mm below top board's top
+
+  must hold:
+    no parts overlap
+
+  expect:
+    overall: 900 mm wide, 450 mm deep, 1000 mm high

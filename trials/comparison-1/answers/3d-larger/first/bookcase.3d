@@ -1,0 +1,20 @@
+model Bookcase
+  about: the lowest shelf is 90 above the floor, not 80, so that the height is 1800
+
+  part left side: a box, 22 mm wide, 300 mm deep, 1800 mm high
+  part right side: a box, 22 mm wide
+    its right is 1000 mm right of the left side's left
+    its front, back, top and bottom are level with the left side's
+
+  part shelf {n}, for n from 1 to 5: a box, 22 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+
+  relations:
+    shelf 5's top is level with the left side's top
+    shelf {n}'s bottom is 400 mm above shelf {n - 1}'s top, for n from 2 to 5
+
+  expect:
+    shelf 1's bottom is 90 mm above the left side's bottom
+    overall: 1000 mm wide, 300 mm deep, 1800 mm high

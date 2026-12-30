@@ -1,0 +1,27 @@
+# A bookcase, 1000 wide, 300 deep and 1800 high, with five shelves
+model Bookcase
+  about: a bookcase, 1000 wide, 300 deep and exactly 1800 high
+  left and right: as you face it
+
+  part left side: a box, 22 mm wide, 300 mm deep, 1800 mm high
+  part right side: a box, 22 mm wide, 300 mm deep, 1800 mm high
+
+  part shelf {n}, for n from 1 to 5: a box, 22 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+
+  relations:
+    right side's right is 1000 mm right of left side's left
+    right side's bottom is level with left side's bottom
+    right side's front and back are level with left side's
+    right side's top is level with left side's top
+    shelf 1's bottom is 80 mm above left side's bottom
+    shelf {n}'s bottom is 400 mm above shelf {n - 1}'s top, for n from 2 to 5
+    the last shelf's top is level with left side's top
+
+  must hold:
+    no parts overlap
+
+  expect:
+    overall: 1000 mm wide, 300 mm deep, 1800 mm high

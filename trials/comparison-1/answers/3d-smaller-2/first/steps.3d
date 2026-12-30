@@ -1,0 +1,31 @@
+# Open steps up to a landing, climbed from front to back
+model Steps
+  about: open steps up to a landing, climbed from the front to the back
+  left and right: as you face it
+
+  sizes:
+    climb: 1400 mm
+    going: 260 mm
+    treads: 7
+    rise: worked out
+
+  part floor: a box, 1000 mm wide, 4000 mm deep, 150 mm high
+  part landing: a box, 1000 mm wide, 1200 mm deep, 150 mm high
+  part tread {n}, for n from 1 to treads: a box, 1000 mm wide, 300 mm deep, 40 mm high
+
+  relations:
+    landing's left is level with floor's left
+    landing's back is level with floor's back
+    landing's top is climb above floor's top
+    tread {n}'s left is level with floor's left, for n from 1 to treads
+    tread 1's top is rise above floor's top
+    tread {n}'s top is rise above tread {n - 1}'s top, for n from 2 to treads
+    landing's top is rise above the last tread's top
+    tread {n}'s front is going behind tread {n - 1}'s front, for n from 2 to treads
+    the last tread's back is level with landing's front
+
+  must hold:
+    no parts overlap
+
+  expect:
+    overall: 1000 mm wide, 4000 mm deep, 1550 mm high

@@ -1,0 +1,41 @@
+# A stand for a television: a top board on two sides, with a shelf and a divider
+model TV stand
+  about: a stand for a television, with one shelf and a divider
+  left and right: as you face it
+
+  sizes:
+    width: 1500 mm
+    depth: 400 mm
+    height: 450 mm
+
+  part top board: a box, width wide, depth deep, 25 mm high
+  part left side: a box, 25 mm wide, depth deep
+  part right side: a box, 25 mm wide, depth deep
+  part shelf: a box, 18 mm high
+  part divider: a box, 18 mm wide
+
+  relations:
+    top board's top is height above left side's bottom
+    left side's top touches top board's bottom
+    right side's top touches top board's bottom
+    left side's left is level with top board's left
+    right side's right is level with top board's right
+    left side's front and back are level with top board's
+    right side's front and back are level with top board's
+    right side's bottom is level with left side's bottom
+
+    shelf's left touches left side's right
+    shelf's right touches right side's left
+    shelf's bottom is 120 mm above left side's bottom
+    shelf is 20 mm inside top board's front and back
+
+    divider's bottom touches shelf's top
+    divider's top touches top board's bottom
+    divider's front and back are level with shelf's
+    divider is centred on shelf, left to right
+
+  must hold:
+    no parts overlap
+
+  expect:
+    overall: 1500 mm wide, 400 mm deep, 450 mm high

@@ -131,7 +131,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   function tryOverall(o: Overall): Checked {
     const sizes = axes.map((x) => w.overall[x][1].sub(w.overall[x][0]));
-    const said: Amount[] = [o.wide, o.deep, o.high];
+    const said = [o.wide, o.deep, o.high].map((t) => term(t)!);
     const holds = sizes.every((l, i) => l.sub(said[i]!.value).abs().compare(said[i]!.within) <= 0);
     return { text: o.text, at: o.at, holds, found: `it is ${sayOverall(w, said[0]!.unit)}` };
   }

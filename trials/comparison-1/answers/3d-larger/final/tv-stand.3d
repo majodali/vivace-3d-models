@@ -1,0 +1,30 @@
+model TV stand
+  part top board: a box, 1500 mm wide, 400 mm deep, 25 mm high
+
+  part left side: a box, 25 mm wide
+    its left is level with the top board's left
+    its front and back are level with the top board's
+    its top touches the top board's bottom
+  part right side: a box, 25 mm wide
+    its right is level with the top board's right
+    its front and back are level with the top board's
+    its top touches the top board's bottom
+    its bottom is level with the left side's bottom
+
+  part shelf: a box, 360 mm deep, 18 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its front is level with the left side's front
+    its bottom is 120 mm above the left side's bottom
+
+  part divider: a box, 18 mm wide
+    its bottom touches the shelf's top
+    its top touches the top board's bottom
+    its front and back are level with the shelf's
+    it is centred on the shelf, left to right
+
+  relations:
+    the top board's top is 450 mm above the left side's bottom
+
+  expect:
+    overall: 1500 mm wide, 400 mm deep, 450 mm high
