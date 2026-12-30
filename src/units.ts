@@ -1,9 +1,9 @@
-// Amounts: a number and what it is a number of. Lengths are held in mm, masses in kg,
-// densities in kg/m3.
+// Amounts: a number and what it is a number of. Lengths are held in mm, volumes in mm3,
+// masses in kg, densities in kg/m3.
 
 import { Fraction } from "./fraction.ts";
 
-export type Kind = "length" | "mass" | "density" | "count";
+export type Kind = "length" | "volume" | "mass" | "density" | "count";
 
 export interface Amount {
   kind: Kind;
@@ -20,6 +20,7 @@ const ten = (power: number): Fraction =>
 const units: Record<string, [Kind, Fraction]> = {
   pm: ["length", ten(-9)], nm: ["length", ten(-6)], "µm": ["length", ten(-3)], mm: ["length", ten(0)],
   cm: ["length", ten(1)], m: ["length", ten(3)], km: ["length", ten(6)],
+  mm3: ["volume", ten(0)], cm3: ["volume", ten(3)], m3: ["volume", ten(9)],
   mg: ["mass", ten(-6)], g: ["mass", ten(-3)], kg: ["mass", ten(0)], t: ["mass", ten(3)],
   "kg/m3": ["density", ten(0)], "g/cm3": ["density", ten(3)],
 };
@@ -44,5 +45,5 @@ export function say(value: Fraction, unit: string): string {
 }
 
 export const isA: Record<Kind, string> = {
-  length: "a length", mass: "a mass", density: "a density", count: "a count",
+  length: "a length", volume: "a volume", mass: "a mass", density: "a density", count: "a count",
 };

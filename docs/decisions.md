@@ -135,3 +135,31 @@ The first slice of the prototype is the Bookshelf, from text to a view in which 
 sizes can be changed. The Keepsake box is second. The comparison with CadQuery
 comes after the first slice, and not before the prototype as in G12: a model that
 nothing can run could only be marked by eye.
+
+## G17. Not floating is being connected to the structure as a whole
+
+"Not floating means connected to the structure as a whole. Later we can define these
+using one or more "root" objects and say which parts must be directly or indirectly
+connected to which root." It is a check a model asks for, `no parts float`, and
+needs no physics. Agreed with it: limits on any measure, limits on places, and
+the range a size may have.
+
+*Chosen since, open to correction:* a face against a face links two parts, and so does a
+joint. An edge along an edge does not. With no root named yet, the structure as a whole
+is the largest group of linked parts, and what is outside it floats. `may float:` excuses the
+parts it names and no others.
+
+## G18. The tool does not tell of what was not asked for
+
+"We don't need to check for what users don't ask for, they'll figure it out." So a
+result has no remark such as "it was not looked at whether anything floats", and none on
+the angles between two poses.
+
+*Read as:* overlap stays on without being asked for, since only parts take up
+space (G11), and two that share some are a contradiction of that, as two heights would be.
+Open to correction.
+
+## G19. A limit tests, and never solves
+
+`is at least`, `is at most` and their like stand under `must hold:`. Nothing is moved or
+resized to meet one. As a relation, a limit is refused, with this reason.

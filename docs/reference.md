@@ -29,7 +29,7 @@ model Rack
   left and right: as you face it
 
   sizes:
-    width: 600 mm
+    width: 600 mm, from 300 to 900 mm
     height: 1 m
     shelves: 4
     gap: worked out
@@ -54,6 +54,10 @@ model Rack
   must hold:
     gap is at least 200 mm
       because: a paperback needs it
+    no parts float
+    overall height is at most 1.8 m
+    every part is at most 1200 mm long
+    shelf 1 is at least 20 cm from shelf 2
 
   expect:
     gap is 309.3 mm
@@ -75,16 +79,17 @@ apart from `part` and `with`:
 |---|---|
 | `about:` | What it is, for a reader |
 | `left and right:` | Whose: `as you face it`, which is taken if nothing is said, or `its own`, those of someone sitting in it or of the thing itself, looking out of its front ([model.md, 4.1](model.md#41-whose-left-viewpoints)) |
-| `sizes:` | `NAME: AMOUNT`, or `NAME: worked out`. A length or a count |
+| `sizes:` | `NAME: AMOUNT`, or `NAME: worked out`. A length or a count. `NAME: AMOUNT, from AMOUNT to AMOUNT` gives the **range** it may have |
 | `made of:` | `NAME, DENSITY`. Of all parts, or beneath a part of that one |
 | `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
 | `relations:` | What settles sizes and places. The same can stand beneath a part, where `its` and `it` are that part |
+| `may float:` | Names, or `each shelf` for those of a pattern, with commas. `no parts float` then passes over them |
 | `must hold:` | Tested in every version. Settles nothing |
 | `expect:` | True of the model as written, to the digits written: 413 mm is said of 412.5, and 412.4 is not. Settles nothing either |
 | `refused:` | A version that is to fail, and why. If it fails for another reason, that is told |
 | `with SIZE: AMOUNT` | In a version of another model, the one thing it changes |
 
-**Units:** pm, nm, µm, mm, cm, m, km; mg, g, kg, t; kg/m3, g/cm3. A number with no
+**Units:** pm, nm, µm, mm, cm, m, km; mm3, cm3, m3; mg, g, kg, t; kg/m3, g/cm3. A number with no
 unit is a count.
 
 **A name** is words, starting with a letter. It cannot have in it a word that sentences
@@ -107,10 +112,22 @@ A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
 | `A's bottom is 9 mm above B's top` | Also `below`, `right of`, `left of`, `in front of`, `behind` |
 | `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
 | `A is centred on B, left to right` | Also `front to back`, `up and down`, or several. With none, all three |
-| `gap is 300 mm` | Two amounts. In `must hold:` also `is at least`, `is at most`, `is more than`, `is less than` |
+| `gap is 300 mm` | Two amounts |
 
-In `must hold:` and `expect:`, also `no parts overlap`, and an amount can be `mass`. In
-`expect:`, also `overall: AMOUNT wide, AMOUNT deep, AMOUNT high`.
+These only test, so they stand in `must hold:` and `expect:`. Nothing is moved or resized to
+meet one.
+
+| | |
+|---|---|
+| `gap is at least 300 mm` | Also `is at most`, `is more than`, `is less than`. They can stand in place of `is` or `are` with any amount above and below, as in `A's front is at least 1 m behind B's front` |
+| `overall height is at most 1.8 m` | Also `overall width`, `overall depth`, `mass`, and `A's volume` |
+| `every part is at most 2.4 m long` | The longest way. Also `wide`, `deep`, `high`, and `A is at most 1 m high` |
+| `A's front is behind B's front` | By however little. Also the other five directions |
+| `A is at least 800 mm from B` | The shortest way between them |
+| `no parts float` | Every part is linked to the structure as a whole, directly or through others. Two are linked where a face of one lies against a face of the other. An edge along an edge is not enough. The structure is the largest group of parts that are linked |
+| `no parts overlap` | Looked at anyway |
+
+In `expect:`, also `overall: AMOUNT wide, AMOUNT deep, AMOUNT high`.
 
 A sentence is read in every way it can be. If there are two, it is refused and both are told.
 
@@ -126,8 +143,10 @@ A sentence is read in every way it can be. If there are two, it is refused and b
 
 Two parts that overlap are always wrong here. Excusing a pair is not read yet.
 
-**What it does not look at.** Whether anything holds a part up. A tread that hangs in the air is
-as sound as one that stands on something.
+**Ranges.** A model is not sound if any version within its ranges is not. Each length is tried
+at both ends and at steps between, each count at every number (21 of them, if it has more), and
+the ends of all of them together, up to 256 versions. The result says how many were tried. A
+version outside a range is refused.
 
 **What it rests on.** Amounts are fractions, and the relations are equations solved
 exactly, so nothing is lost to rounding: a failure by a thousandth of a millimetre is

@@ -4,13 +4,14 @@ import type { Model, Part } from "./build.ts";
 import { Fraction } from "./fraction.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
-import { type Axis, axisOf, type Place, type Sentence, type Term, toward } from "./sentence.ts";
+import { type Axis, axisOf, type Direction, type Place, type Sentence, type Term, toward } from "./sentence.ts";
+import { axes, type Box, lesser, pieces, round, type Solid } from "./solids.ts";
 import { Solver, Sum } from "./solve.ts";
 import { say } from "./units.ts";
 
-/** From and to, along x, y and z. */
-export type Box = Record<Axis, [Fraction, Fraction]>;
-export interface Placed { part: Part; box: Box; from: number[] }
+export { axes, type Box };
+/** `box` is where its sides are. `solid` is what it is, less what is cut from it. */
+export interface Placed { part: Part; box: Box; solid: Solid; from: number[] }
 export interface Worked {
   parts: Placed[];
   /** Every size, with the lines that a size worked out came from. */
@@ -22,7 +23,6 @@ export type Outcome =
   | { is: "worked out"; worked: Worked }
   | { is: "open" | "contradiction"; problems: Problem[] };
 
-export const axes: Axis[] = ["x", "y", "z"];
 const end = (part: string, axis: Axis, which: 0 | 1): string => `${part}|${axis}|${which}`;
 const size = (name: string): string => `size|${name}`;
 
@@ -30,20 +30,27 @@ const size = (name: string): string => `size|${name}`;
 export const endOf = (side: Place["side"], left: Left): 0 | 1 =>
   side === "left" || side === "right" ? ((side === "right") === (left === "as you face it") ? 1 : 0) : side === "back" || side === "top" ? 1 : 0;
 
+/** How far one place is from another in a direction: less than nothing if it is the other way. */
+export function along(a: Place, d: Direction, b: Place, left: Left): Sum {
+  const by = placeOf(a, left).minus(placeOf(b, left));
+  return endOf(toward(d), left) === 1 ? by : by.times(Fraction.one.neg());
+}
+const placeOf = (p: Place, left: Left): Sum => Sum.unknown(end(p.of, axisOf[p.side], endOf(p.side, left)));
+
 export function sums(left: Left) {
-  const at = (p: Place): Sum => Sum.unknown(end(p.of, axisOf[p.side], endOf(p.side, left)));
-  const long = (t: Term): Sum => (t.is === "number" ? Sum.number(t.amount.value) : Sum.unknown(size(t.is === "size" ? t.name : "mass")));
+  const at = (p: Place): Sum => placeOf(p, left);
+  const long = (t: Term): Sum => (t.is === "number" ? Sum.number(t.amount.value) : Sum.unknown(size((t as { name: string }).name)));
   const signed = (s: Sum, positive: boolean): Sum => (positive ? s : s.times(Fraction.one.neg()));
-  /** What has to be nothing for a sentence to be so. For "at least" and its like, what is compared with nothing. */
+  /** What has to be nothing for a relation to be so. The sentences that settle nothing have none. */
   return function differences(s: Sentence): Sum[] {
     switch (s.form) {
       case "level": return s.pairs.map(([a, b]) => at(a).minus(at(b)));
       case "touches": return [at(s.a).minus(at(s.b))];
-      case "apart": return [at(s.a).minus(at(s.b)).minus(signed(long(s.by), endOf(toward(s.direction), left) === 1))];
+      case "apart": return [along(s.a, s.direction, s.b, left).minus(long(s.by))];
       case "inset": return s.pairs.map(([a, b]) => at(a).minus(at(b)).plus(signed(long(s.by), (endOf(b.side, left) === 1) === (s.which === "inside"))));
       case "centred": return s.axes.map((x) => ([0, 1] as const).reduce((t, k) => t.plus(Sum.unknown(end(s.a, x, k))).minus(Sum.unknown(end(s.b, x, k))), new Sum()));
       case "compare": return [long(s.a).minus(long(s.b))];
-      case "no overlap": return [];
+      default: return [];
     }
   };
 }
@@ -126,12 +133,11 @@ export function workOut(m: Model): Outcome {
   const raw = m.parts.map((part) => ({ part, ends: axes.map((x) => [known(end(part.name, x, 0)), known(end(part.name, x, 1))] as const) }));
   // The front left bottom corner of the whole is taken as 0, 0, 0
   const least = axes.map((_, i) => raw.map((p) => (p.ends[i]![0].value.compare(p.ends[i]![1].value) < 0 ? p.ends[i]![0].value : p.ends[i]![1].value)).reduce(lesser));
-  const parts = raw.map(({ part, ends }): Placed => ({
-    part,
-    box: Object.fromEntries(axes.map((x, i) => [x, ends[i]!.map((e) => e.value.sub(least[i]!))])) as unknown as Box,
-    from: [...new Set([part.at, ...ends.flat().flatMap((e) => e.from)])].sort((a, b) => a - b),
-  }));
-  const overall = Object.fromEntries(axes.map((x) => [x, [parts.map((p) => p.box[x][0]).reduce(lesser), parts.map((p) => p.box[x][1]).reduce(greater)]])) as unknown as Box;
+  const parts = raw.map(({ part, ends }): Placed => {
+    const box = Object.fromEntries(axes.map((x, i) => [x, ends[i]!.map((e) => e.value.sub(least[i]!))])) as unknown as Box;
+    return { part, box, solid: { box, ball: false, cuts: [] }, from: [...new Set([part.at, ...ends.flat().flatMap((e) => e.from)])].sort((a, b) => a - b) };
+  });
+  const overall = round(parts.flatMap((p) => pieces(p.solid)));
   return {
     is: "worked out",
     worked: {
@@ -152,8 +158,6 @@ export function valueOf(w: Worked): (s: Sum) => Fraction {
   return (s) => [...s.of].reduce((t, [name, k]) => t.add(known.get(name)!.mul(k)), s.and);
 }
 
-const lesser = (a: Fraction, b: Fraction): Fraction => (a.compare(b) <= 0 ? a : b);
-const greater = (a: Fraction, b: Fraction): Fraction => (a.compare(b) >= 0 ? a : b);
 export const listed = (xs: string[]): string => (xs.length < 2 ? xs.join("") : xs.length > 6 ? `${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more` : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 /** Parts made by one line are spoken of together. */

@@ -1,0 +1,124 @@
+// Exact geometry, with no engine and no rounding: boxes that face the space's directions,
+// what is left of them when others are cut away, and balls. What touches what, what
+// overlaps, and how far apart things are. Anything turned is for an engine.
+
+import { Fraction } from "./fraction.ts";
+import type { Axis } from "./sentence.ts";
+
+export const axes: Axis[] = ["x", "y", "z"];
+/** From and to, along x, y and z. */
+export type Box = Record<Axis, [Fraction, Fraction]>;
+/** A box or a ball, and the boxes cut from it. A ball is held as the box round it, and is not cut. */
+export interface Solid { box: Box; ball: boolean; cuts: Box[] }
+
+export const lesser = (a: Fraction, b: Fraction): Fraction => (a.compare(b) <= 0 ? a : b);
+export const greater = (a: Fraction, b: Fraction): Fraction => (a.compare(b) >= 0 ? a : b);
+export const longs = (b: Box): Fraction[] => axes.map((x) => b[x][1].sub(b[x][0]));
+const each = (f: (x: Axis) => [Fraction, Fraction]): Box => ({ x: f("x"), y: f("y"), z: f("z") });
+const middle = (b: Box): Fraction[] => axes.map((x) => b[x][0].add(b[x][1]).mul(Fraction.half));
+const radius = (s: Solid): Fraction => s.box.x[1].sub(s.box.x[0]).mul(Fraction.half);
+const square = (f: Fraction): Fraction => f.mul(f);
+
+/** The box that two boxes share, if there is one. */
+export function common(a: Box, b: Box): Box | undefined {
+  const shared = each((x) => [greater(a[x][0], b[x][0]), lesser(a[x][1], b[x][1])]);
+  return axes.every((x) => shared[x][1].compare(shared[x][0]) > 0) ? shared : undefined;
+}
+
+/** The box round some boxes. */
+export const round = (bs: Box[]): Box => each((x) => [bs.map((b) => b[x][0]).reduce(lesser), bs.map((b) => b[x][1]).reduce(greater)]);
+
+/** What is left of a box without another, as boxes that share nothing. */
+function without(b: Box, cut: Box): Box[] {
+  const gone = common(b, cut);
+  if (!gone) return [b];
+  const left: Box[] = [];
+  let rest = b;
+  for (const x of axes) {
+    if (rest[x][0].compare(gone[x][0]) < 0) left.push({ ...rest, [x]: [rest[x][0], gone[x][0]] });
+    if (rest[x][1].compare(gone[x][1]) > 0) left.push({ ...rest, [x]: [gone[x][1], rest[x][1]] });
+    rest = { ...rest, [x]: gone[x] };
+  }
+  return left;
+}
+
+const known = new WeakMap<Solid, Box[]>();
+/** The solid as boxes that share nothing. For a ball, the box round it. */
+export function pieces(s: Solid): Box[] {
+  let ps = known.get(s);
+  if (!ps) known.set(s, (ps = s.cuts.reduce((bs, c) => bs.flatMap((b) => without(b, c)), [s.box])));
+  return ps;
+}
+
+export function volume(s: Solid): Fraction {
+  if (s.ball) return square(radius(s)).mul(radius(s)).mul(Fraction.pi).mul(new Fraction(4n, 3n));
+  return pieces(s).map((b) => longs(b).reduce((a, l) => a.mul(l))).reduce((a, v) => a.add(v), Fraction.zero);
+}
+
+/** How far apart two things are: the root of `square`, less `less`. Held so, since a root is seldom exact. */
+export interface Distance { square: Fraction; less: Fraction }
+
+export function distance(a: Solid, b: Solid): Distance {
+  if (b.ball && !a.ball) return distance(b, a);
+  if (a.ball) {
+    const from = middle(a.box);
+    if (b.ball) {
+      const to = middle(b.box);
+      return { square: from.map((f, i) => square(f.sub(to[i]!))).reduce((s, d) => s.add(d)), less: radius(a).add(radius(b)) };
+    }
+    const at = each((x) => [from[axes.indexOf(x)]!, from[axes.indexOf(x)]!]);
+    return { square: pieces(b).map((p) => gap(at, p)).reduce(lesser), less: radius(a) };
+  }
+  return { square: pieces(a).flatMap((p) => pieces(b).map((q) => gap(p, q))).reduce(lesser), less: Fraction.zero };
+}
+/** The square of how far apart two boxes are. */
+const gap = (a: Box, b: Box): Fraction =>
+  axes.map((x) => square(greater(Fraction.zero, greater(b[x][0].sub(a[x][1]), a[x][0].sub(b[x][1]))))).reduce((s, d) => s.add(d));
+
+/** Compares it with a length, exactly. */
+export function compareDistance(d: Distance, length: Fraction): -1 | 0 | 1 {
+  const root = length.add(d.less);
+  return root.sign() < 0 ? 1 : d.square.compare(square(root));
+}
+/** For telling. It is nothing where they overlap. */
+export const lengthOf = (d: Distance): Fraction => greater(Fraction.zero, d.square.root().sub(d.less));
+
+export interface Meeting {
+  /** What they share. For a ball, the box round it, and how deep it goes in. */
+  shared: Box[];
+  deep?: Fraction;
+  touch: boolean;
+}
+
+/** Two boxes touch with a face, however small. An edge along an edge is not enough. A ball touches at a point. */
+export function meeting(a: Solid, b: Solid): Meeting {
+  if (a.ball || b.ball) {
+    const d = distance(a, b);
+    const by = d.square.compare(square(d.less));
+    const box = by < 0 ? common(a.box, b.box) : undefined;
+    return { shared: box ? [box] : [], touch: by === 0, ...(by < 0 ? { deep: d.less.sub(d.square.root()) } : {}) };
+  }
+  const shared = pieces(a).flatMap((p) => pieces(b).flatMap((q) => common(p, q) ?? []));
+  return { shared, touch: !shared.length && axes.some((x) => against(a, b, x)) };
+}
+
+/** Does a face of one lie against a face of the other, square to this direction? */
+export function against(a: Solid, b: Solid, x: Axis): boolean {
+  const others = axes.filter((o) => o !== x);
+  return pieces(a).some((p) => pieces(b).some((q) =>
+    (p[x][1].compare(q[x][0]) === 0 || p[x][0].compare(q[x][1]) === 0) &&
+    others.every((o) => p[o][1].compare(q[o][0]) > 0 && q[o][1].compare(p[o][0]) > 0)));
+}
+
+/** Things that are linked, directly or through others, in groups. The largest comes first, and then the first named. */
+export function groups<T extends object>(things: T[], linked: (a: T, b: T) => boolean): T[][] {
+  const left = [...things];
+  const found: T[][] = [];
+  while (left.length) {
+    const group = [left.shift()!];
+    for (const g of group)
+      for (let i = left.length - 1; i >= 0; i--) if (linked(g, left[i]!)) group.push(...left.splice(i, 1));
+    found.push(things.filter((t) => group.includes(t)));
+  }
+  return found.sort((a, b) => b.length - a.length);
+}

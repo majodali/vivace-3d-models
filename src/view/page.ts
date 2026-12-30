@@ -31,7 +31,7 @@ let asWritten: Report | undefined;
 
 source.value = window.model.source;
 source.addEventListener("input", () => { changes = []; readText(); });
-picker.addEventListener("change", () => { name = picker.value; changes = []; choose(undefined); work(); space.look("corner"); });
+picker.addEventListener("change", () => { name = picker.value; changes = []; asWritten = undefined; choose(undefined); work(); space.look("corner"); });
 $("reset").addEventListener("click", () => { changes = []; sizesShown = ""; work(); });
 document.querySelectorAll<HTMLButtonElement>("#tools button").forEach((b) => b.addEventListener("click", () => space.look(b.dataset.from as From)));
 space.onChoose = (n) => choose(n === space.chosen ? undefined : n);
@@ -44,6 +44,7 @@ function readText(): void {
   if (!models.some((m) => m.name === name)) name = models[0]?.name ?? "";
   picker.replaceChildren(...models.map((m) => el("option", { value: m.name, textContent: m.name, selected: m.name === name })));
   sizesShown = "";
+  asWritten = undefined;
   if (f.problems.length || !name) {
     report = undefined;
     tellVerdict("cannot be read", f.problems);
@@ -53,7 +54,9 @@ function readText(): void {
 
 function work(): void {
   report = check(models, name, changes);
-  asWritten = changes.length ? check(models, name) : report;
+  // over its ranges a model is tried many times, and as written it is the same until the text changes
+  if (!changes.length) asWritten = report;
+  else if (!asWritten) asWritten = check(models, name);
   tellVerdict(report.verdict, report.problems);
   showSizes();
   if (report.worked) list("checks", report.mustHold, "The text asks nothing.");
@@ -73,7 +76,7 @@ function work(): void {
       sizes: axes.map((x) => say(w.overall[x][1].sub(w.overall[x][0]), "mm").replace("about ", "")) as [string, string, string],
     });
     const own = report.model!.left === "its own";
-    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${own ? "its own" : "as you face it"}. The colours are the viewer's.`;
+    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${own ? "its own" : "as you face it"}. The colours are the viewer's.${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
   }
 }
 
@@ -123,10 +126,11 @@ function showSizes(): void {
     $("sizes").replaceChildren(...sizes.flatMap((s, i): Node[] => {
       if (!s.given) return [el("span", { className: "name", textContent: s.name }), el("span", { className: "out", id: `out-${i}` }), el("span")];
       const unit = s.given.unit;
-      const now = +say(s.given.value, unit).split(" ").find((x) => /\d/.test(x))!;
+      const number = (v: Fraction) => +say(v, unit).split(" ").find((x) => /\d/.test(x))!;
+      const now = number(s.given.value);
       const count = s.given.kind === "count";
       const step = count ? 1 : 10 ** Math.min(0, Math.floor(Math.log10(now)) - 1) || 1;
-      const slide = el("input", { type: "range", min: String(count ? 1 : Math.max(step, Math.round((now * 0.2) / step) * step)), max: String(count ? now * 2 + 2 : Math.round((now * 2) / step) * step), step: String(step), value: String(now), id: `slide-${i}` });
+      const slide = el("input", { type: "range", min: String(s.range ? number(s.range[0].value) : count ? 1 : Math.max(step, Math.round((now * 0.2) / step) * step)), max: String(s.range ? number(s.range[1].value) : count ? now * 2 + 2 : Math.round((now * 2) / step) * step), step: String(step), value: String(now), id: `slide-${i}` });
       slide.setAttribute("aria-label", s.name);
       const type = el("input", { type: "number", step: String(step), value: String(now), id: `type-${i}` });
       const set = (value: string) => {

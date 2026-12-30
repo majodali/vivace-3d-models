@@ -19,18 +19,32 @@ export type Direction = keyof typeof directions;
 export const toward = (d: Direction): Side => directions[d];
 
 export interface Place { of: string; side: Side }
-/** Something with an amount: a number, a size by its name, or the mass of it all. */
-export type Term = { is: "number"; amount: Amount } | { is: "size"; name: string } | { is: "mass" };
+/** The opposite, for telling which way something is off. */
+export const opposite: Record<Direction, Direction> = {
+  "right of": "left of", "left of": "right of", behind: "in front of", "in front of": "behind", above: "below", below: "above",
+};
+export type Measure = "wide" | "deep" | "high";
+/** Something with an amount: a number, a size by its name, or a measure of the model or of a part. */
+export type Term =
+  | { is: "number"; amount: Amount } | { is: "size"; name: string } | { is: "mass" }
+  | { is: "overall"; which: Measure } | { is: "volume"; of: string };
 export type Compare = "is" | "is at least" | "is at most" | "is more than" | "is less than";
 
 export type Sentence =
   | { form: "level"; pairs: [Place, Place][] }
   | { form: "touches"; a: Place; b: Place }
-  | { form: "apart"; a: Place; by: Term; direction: Direction; b: Place }
-  | { form: "inset"; by: Term; which: "inside" | "outside"; pairs: [Place, Place][] }
+  | { form: "apart"; a: Place; how: Compare; by: Term; direction: Direction; b: Place }
+  /** So far that way, and it is not said how far: "is behind" is not level. */
+  | { form: "beyond"; a: Place; direction: Direction; b: Place }
+  | { form: "inset"; how: Compare; by: Term; which: "inside" | "outside"; pairs: [Place, Place][] }
+  /** Two parts, by the shortest way between them. */
+  | { form: "away"; a: string; how: Compare; by: Term; b: string }
+  /** How big a part is, or every part. "long" is the longest way. */
+  | { form: "long"; of?: string; how: Compare; by: Term; which: Measure | "long" }
   | { form: "centred"; a: string; b: string; axes: Axis[] }
   | { form: "compare"; a: Term; how: Compare; b: Term }
-  | { form: "no overlap" };
+  | { form: "no overlap" }
+  | { form: "no float" };
 
 /** What the names in a sentence can mean. */
 export interface Names {
@@ -52,7 +66,7 @@ export const spoken = (ws: string[]): string => ws.join(" ").replace(/ ('s|,)/g,
 /** Words that build sentences, so no name has one in it. A side is not one: "left arm" is a good name, and "left" is not. */
 export const reserved = new Set<string>([
   ...unitWords, "is", "are", "of", "it", "its", "and", "the", "a", "an", "touches", "touch", "level",
-  "above", "below", "behind", "centred", "from", "to", "for", "last", "mass", "overall", "with", "each",
+  "above", "below", "behind", "centred", "from", "to", "for", "last", "mass", "overall", "with", "each", "every", "at",
 ]);
 
 const listed = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -74,6 +88,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   const add = (s: Sentence | undefined) => { if (s && !found.some((f) => key(f) === key(s))) found.push(s); };
 
   if (spoken(ws) === "no parts overlap") return { sentence: { form: "no overlap" } };
+  if (spoken(ws) === "no parts float") return { sentence: { form: "no float" } };
 
   for (let i = 1; i < ws.length; i++) {
     const [before, after] = [ws.slice(0, i), ws.slice(i)];
@@ -86,13 +101,21 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     if (level) { add(levelWith(before, level)); continue; }
     const centred = after.slice(1, 3).join(" ") === "centred on" && after.slice(3);
     if (centred) { add(centredOn(before, centred)); continue; }
-    for (let j = 1; j < is.length; j++) {
+    const limit = (["at least", "at most", "more than", "less than"] as const).find((h) => is.slice(0, 2).join(" ") === h);
+    const how: Compare = limit ? `is ${limit}` : "is";
+    const said = limit ? is.slice(2) : is;
+    for (let j = 0; j < said.length; j++) {
+      const [by, rest] = [said.slice(0, j), said.slice(j)];
       for (const d of Object.keys(directions) as Direction[]) {
         const dw = d.split(" ");
-        if (dw.every((w, k) => is[j + k] === w)) add(apart(before, is.slice(0, j), d, is.slice(j + dw.length)));
+        if (!dw.every((w, k) => rest[k] === w)) continue;
+        if (j) add(apart(before, how, by, d, rest.slice(dw.length)));
+        else if (!limit) add(beyond(before, d, rest.slice(dw.length)));
       }
-      if (is[j] === "inside" || is[j] === "outside") add(inset(before, is.slice(0, j), is[j] as "inside", is.slice(j + 1)));
+      if (j && (rest[0] === "inside" || rest[0] === "outside")) add(inset(before, how, by, rest[0], rest.slice(1)));
+      if (j && rest[0] === "from") add(away(before, how, by, rest.slice(1)));
     }
+    if (["wide", "deep", "high", "long"].includes(said.at(-1)!)) add(long(before, how, said.slice(0, -1), said.at(-1) as "long"));
     add(compare(before, after));
   }
 
@@ -101,7 +124,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   return {
     problem: notes.text
       ? `"${text}" cannot be read: ${notes.text}`
-      : `"${text}" is not a sentence this version can read. It reads "A touches B", "A is level with B", "A is 9 mm above B" (or below, right of, left of, in front of, behind), "it is 9 mm inside B's left", "it is centred on B", "gap is at least 250 mm".`,
+      : `"${text}" is not a sentence this version can read. It reads "A touches B", "A is level with B", "A is 9 mm above B" (or below, right of, left of, in front of, behind), "it is 9 mm inside B's left", "it is centred on B", "gap is at least 250 mm", "A is at least 800 mm from B", "every part is at most 2 m long".`,
   };
 
   function part(ws: string[], far: number): string | undefined {
@@ -146,6 +169,12 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const name = (ws[0] === "the" ? ws.slice(1) : ws).join(" ");
     if (names.size(name)) return { is: "size", name };
     if (name === "mass") return { is: "mass" };
+    const whole = /^overall (width|depth|height)$/.exec(name);
+    if (whole) return { is: "overall", which: ({ width: "wide", depth: "deep", height: "high" } as const)[whole[1] as "width"] };
+    if (ws.at(-1) === "volume" && ws.at(-2) === "'s") {
+      const of = part(ws.slice(0, -2), far + 1);
+      return of ? { is: "volume", of } : undefined;
+    }
     if (/^-?\d/.test(ws[0] ?? "")) return notes.tell(far, `"${spoken(ws)}" is not an amount. The units are ${unitWords.join(", ")}.`);
     return notes.tell(far, `there is no size called "${name}".${meant(name, names.all?.sizes ?? [])}`);
   }
@@ -170,17 +199,41 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     return { form: "level", pairs: p.sides.map((side, k) => [{ of: p.of, side }, { of: q.of, side: others[k]! }]) };
   }
 
-  function apart(a: string[], by: string[], direction: Direction, b: string[]): Sentence | undefined {
+  function apart(a: string[], how: Compare, by: string[], direction: Direction, b: string[]): Sentence | undefined {
     const amount = term(by, 1);
+    const ends = facing(a, direction, b);
+    return amount && ends ? { form: "apart", ...ends, how, by: amount, direction } : undefined;
+  }
+
+  function beyond(a: string[], direction: Direction, b: string[]): Sentence | undefined {
+    const ends = facing(a, direction, b);
+    return ends && { form: "beyond", ...ends, direction };
+  }
+
+  /** Two places that one can be in a direction from the other. */
+  function facing(a: string[], direction: Direction, b: string[]): { a: Place; b: Place } | undefined {
     const [p, q] = [one(a, 2), one(b, 3)];
-    if (!p || !q || !amount) return undefined;
+    if (!p || !q) return undefined;
     const axis = axisOf[toward(direction)];
     const off = [p, q].find((x) => axisOf[x.side] !== axis);
     if (off) return notes.tell(6, `"${direction}" is said of places that lie ${alongAxis[axis]}, and a ${off.side} does not.`);
-    return { form: "apart", a: p, by: amount, direction, b: q };
+    return { a: p, b: q };
   }
 
-  function inset(a: string[], by: string[], which: "inside" | "outside", b: string[]): Sentence | undefined {
+  function away(a: string[], how: Compare, by: string[], b: string[]): Sentence | undefined {
+    const amount = term(by, 1);
+    const [p, q] = [part(a, 2), part(b, 3)];
+    return amount && p && q ? { form: "away", a: p, how, by: amount, b: q } : undefined;
+  }
+
+  function long(a: string[], how: Compare, by: string[], which: Measure | "long"): Sentence | undefined {
+    const amount = term(by, 1);
+    const every = spoken(a) === "every part";
+    const of = every ? undefined : part(a, 2);
+    return amount && (every || of) ? { form: "long", ...(of ? { of } : {}), how, by: amount, which } : undefined;
+  }
+
+  function inset(a: string[], how: Compare, by: string[], which: "inside" | "outside", b: string[]): Sentence | undefined {
     const amount = term(by, 1);
     const q = places(b, 3);
     if (!amount || !q) return undefined;
@@ -189,11 +242,11 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
       const p = one(a, 2);
       if (!p) return undefined;
       if (q.sides.length > 1 || axisOf[p.side] !== axisOf[q.sides[0]!]) return notes.tell(5, `a ${p.side} cannot be ${which} ${listed(q.sides.map((s) => "a " + s))}.`);
-      return { form: "inset", by: amount, which, pairs: [[p, { of: q.of, side: q.sides[0]! }]] };
+      return { form: "inset", how, by: amount, which, pairs: [[p, { of: q.of, side: q.sides[0]! }]] };
     }
     const whole = part(a, 2);
     if (!whole) return undefined;
-    return { form: "inset", by: amount, which, pairs: q.sides.map((side) => [{ of: whole, side }, { of: q.of, side }]) };
+    return { form: "inset", how, by: amount, which, pairs: q.sides.map((side) => [{ of: whole, side }, { of: q.of, side }]) };
   }
 
   function centredOn(a: string[], rest: string[]): Sentence | undefined {
@@ -210,7 +263,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   function compare(a: string[], after: string[]): Sentence | undefined {
     const how = (["is at least", "is at most", "is more than", "is less than", "is"] as Compare[]).find((h) =>
       h.split(" ").every((w, k) => after[k] === w));
-    if (!how || a.includes("'s") || a[0] === "its" || a[0] === "it") return undefined; // said of places, so not of amounts
+    if (!how || (a.includes("'s") && a.at(-1) !== "volume") || a[0] === "its" || a[0] === "it") return undefined; // said of places, so not of amounts
     const p = term(a, 0);
     const q = p && term(after.slice(how.split(" ").length), 1);
     return p && q ? { form: "compare", a: p, how, b: q } : undefined;
@@ -218,19 +271,23 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
 }
 
 const key = (s: Sentence): string => tell(s);
-const sayPlace = (p: Place): string => `${p.of}'s ${p.side}`;
+export const sayPlace = (p: Place): string => `${p.of}'s ${p.side}`;
 export const sayTerm = (t: Term): string =>
-  t.is === "size" ? t.name : t.is === "mass" ? "mass" : say(t.amount.value, t.amount.unit);
+  t.is === "size" ? t.name : t.is === "mass" ? "mass" : t.is === "overall" ? `overall ${{ wide: "width", deep: "depth", high: "height" }[t.which]}` : t.is === "volume" ? `${t.of}'s volume` : say(t.amount.value, t.amount.unit);
 
 /** A sentence in full, with nothing left to infer. */
 export function tell(s: Sentence): string {
   switch (s.form) {
     case "level": return s.pairs.map(([a, b]) => `${sayPlace(a)} is level with ${sayPlace(b)}`).join("; ");
     case "touches": return `${sayPlace(s.a)} touches ${sayPlace(s.b)}`;
-    case "apart": return `${sayPlace(s.a)} is (${sayTerm(s.by)}) ${s.direction} ${sayPlace(s.b)}`;
-    case "inset": return s.pairs.map(([a, b]) => `${sayPlace(a)} is (${sayTerm(s.by)}) ${s.which} ${sayPlace(b)}`).join("; ");
+    case "apart": return `${sayPlace(s.a)} ${s.how} (${sayTerm(s.by)}) ${s.direction} ${sayPlace(s.b)}`;
+    case "beyond": return `${sayPlace(s.a)} is ${s.direction} ${sayPlace(s.b)}`;
+    case "away": return `${s.a} ${s.how} (${sayTerm(s.by)}) from ${s.b}`;
+    case "long": return `${s.of ?? "every part"} ${s.how} (${sayTerm(s.by)}) ${s.which}`;
+    case "inset": return s.pairs.map(([a, b]) => `${sayPlace(a)} ${s.how} (${sayTerm(s.by)}) ${s.which} ${sayPlace(b)}`).join("; ");
     case "centred": return `${s.a} is centred on ${s.b}, ${s.axes.map((x) => alongAxis[x]).join(", ")}`;
     case "compare": return `${sayTerm(s.a)} ${s.how} ${sayTerm(s.b)}`;
     case "no overlap": return "no parts overlap";
+    case "no float": return "no parts float";
   }
 }

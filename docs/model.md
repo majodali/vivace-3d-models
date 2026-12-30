@@ -122,6 +122,14 @@ The same sentence can be used in three ways. Where it stands says which.
 front of you, and is right to the digits written. `refused:` gives a version
 that a check should turn down, and the reason.
 
+**A limit** is a check, and never a relation (G19): `the chair is at least 800 mm from the
+shelf`, `overall height is at most 1.8 m`, `every part is at most 2.4 m long`. A size can
+have a **range**, `height: 740 mm, from 450 to 1100 mm`. The model has to be sound all over it.
+
+**`no parts float`** is the check that every part is linked to the structure as a whole,
+directly or through others (G17). Two parts are linked if a face of one lies against a
+face of the other, or by a joint. What holds a part up is physics' to say (G8).
+
 A pattern `for every 2 m along a line` starts at the line's start. If the last step
 does not come out at the end, that is reported, not hidden.
 
@@ -181,8 +189,8 @@ are worked out. A check can be made `at` a pose, or `at every` value of a
 joint. The second is tried at many values, and the result says how many.
 
 Whether parts overlap is always looked at with every joint at its start, and in
-each named pose. In between it is looked at only if a check asks, and the result says
-if none did. `may overlap: A with B` excuses that pair and no other.
+each named pose. In between it is looked at if a check asks (G18).
+`may overlap: A with B` excuses that pair and no other.
 
 ## 7. Materials, mass and appearance
 
@@ -219,8 +227,5 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    was misled, but "level with the room's front" sounds like a height.
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
-7. **Checks of places that are not exact:** "the first tread's front is at least 0 mm
-   behind the floor's front". A builder in comparison 1 wanted one and could only
-   compare amounts.
-8. **What holds a part up** is physics (G8), and not said here. But a part that touches
-   nothing is geometry, and could be pointed out.
+7. **Roots** (G17). How a model names the objects that others must be connected to, and
+   which parts belong to which. Until then there is one structure, the largest.

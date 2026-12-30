@@ -6,6 +6,17 @@ const gcd = (a: bigint, b: bigint): bigint => {
   return a < 0n ? -a : a;
 };
 
+/** The whole part of a square root, by Newton's way. */
+function root(n: bigint): bigint {
+  if (n < 2n) return n;
+  let x = 1n << BigInt((n.toString(2).length + 1) >> 1);
+  for (;;) {
+    const next = (x + n / x) >> 1n;
+    if (next >= x) return x;
+    x = next;
+  }
+}
+
 export class Fraction {
   readonly n: bigint;
   readonly d: bigint;
@@ -19,6 +30,9 @@ export class Fraction {
 
   static readonly zero = new Fraction(0n);
   static readonly one = new Fraction(1n);
+  static readonly half = new Fraction(1n, 2n);
+  /** To 35 places: the one number here that is not exact. */
+  static readonly pi = new Fraction(314159265358979323846264338327950288n, 10n ** 35n);
 
   /** From a number as it is written: "412.5" is 825/2. */
   static read(written: string): Fraction | undefined {
@@ -39,6 +53,12 @@ export class Fraction {
   abs(): Fraction { return this.n < 0n ? this.neg() : this; }
   sign(): -1 | 0 | 1 { return this.n < 0n ? -1 : this.n > 0n ? 1 : 0; }
   compare(o: Fraction): -1 | 0 | 1 { return this.sub(o).sign(); }
+  /** The square root: exact where it is a fraction, and to 12 places where it is not. */
+  root(): Fraction {
+    const whole = root(this.n * this.d);
+    if (whole * whole === this.n * this.d) return new Fraction(whole, this.d);
+    return new Fraction(root(this.n * this.d * 10n ** 24n), this.d * 10n ** 12n);
+  }
   isZero(): boolean { return this.n === 0n; }
   isWhole(): boolean { return this.d === 1n; }
 

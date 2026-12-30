@@ -6,7 +6,8 @@ import { reserved, sides } from "./sentence.ts";
 import { type Amount, isA, readAmount } from "./units.ts";
 
 export interface Pattern { slot: string; from: string; to: string; at: number }
-export interface SizeLine { name: string; at: number; given?: Amount }
+/** `range`: what the size may be changed to, both ends included. */
+export interface SizeLine { name: string; at: number; given?: Amount; range?: [Amount, Amount] }
 /** A sentence not yet read: its names depend on what the patterns make. */
 export interface Said { text: string; at: number; pattern?: Pattern; because?: string }
 export interface Material { name: string; density: Amount; at: number }
@@ -35,6 +36,8 @@ export interface Definition {
   mustHold: Said[];
   expect: Said[];
   refused: Refusal[];
+  /** Parts that need not be linked to the rest, by name or as "each tread". */
+  mayFloat: { name: string; at: number }[];
 }
 
 export interface File { models: Definition[]; problems: Problem[] }
@@ -61,7 +64,7 @@ export function read(source: string): File {
   function definition(name: string, base: string | undefined, head: Line): Definition {
     const d: Definition = {
       name, at: head.at, left: "as you face it", leftSaid: false, changes: [], sizes: [], parts: [],
-      relations: [], mustHold: [], expect: [], refused: [], ...(base ? { base } : {}),
+      relations: [], mustHold: [], expect: [], refused: [], mayFloat: [], ...(base ? { base } : {}),
     };
     const seen = new Map<string, Line>();
     for (const l of head.under) {
@@ -71,7 +74,7 @@ export function read(source: string): File {
         if (before) wrong(`"${word}:" is said twice.`, before, l);
         seen.set(word, l);
       };
-      const inVersion = base && ["sizes", "made of", "relations", "left and right"].includes(word);
+      const inVersion = base && ["sizes", "made of", "relations", "left and right", "may float"].includes(word);
       if (inVersion) wrong(`A version of ${base} changes its sizes, with "with SIZE: VALUE", and nothing else in this version.`, l);
       else if (word === "about") (once(), nothingUnder(l), (d.about = rest));
       else if (word === "left and right") {
@@ -86,6 +89,7 @@ export function read(source: string): File {
         else part(d, l);
       } else if (word === "relations") (once(), (d.relations = l.under.map((r) => said(r, false))));
       else if (word === "must hold") (once(), (d.mustHold = l.under.map((r) => said(r, true))));
+      else if (word === "may float") (once(), nothingUnder(l), (d.mayFloat = rest.split(/\s*,\s*|\s+and\s+/).map((n) => ({ name: n.replace(/^the /, ""), at: l.at }))));
       else if (word === "expect") (once(), (d.expect = l.under.map((r) => said(r, false))));
       else if (word === "refused") (once(), (d.refused = refusals(l)));
       else if (/^with /.test(word)) {
@@ -95,7 +99,7 @@ export function read(source: string): File {
         else if (c) d.changes.push(c);
       } else if (/^(zone|point|line|lines|surface|volume|model|light|viewpoint|pose|may overlap|to be decided)\b/.test(word))
         wrong(`This version does not read "${word.split(" ")[0] === "may" || word.startsWith("to be") ? word : word.split(" ")[0]}" yet.`, l);
-      else wrong(`"${l.text}" is not something a model can say in this version. It reads about, left and right, sizes, made of, part, relations, must hold, expect and refused.`, l);
+      else wrong(`"${l.text}" is not something a model can say in this version. It reads about, left and right, sizes, made of, part, relations, may float, must hold, expect and refused.`, l);
     }
     return d;
   }
@@ -118,10 +122,17 @@ export function read(source: string): File {
     if (same) return wrong(`The size "${name}" is given twice.`, same.at, l);
     if (!goodNameOfSize(name, l)) return;
     if (value === "worked out") return void d.sizes.push({ name, at: l.at });
-    const given = readAmount(value.split(/\s+/));
-    if (!given) return wrong(`"${value}" is not an amount, such as 18 mm, nor a count, such as 5.`, l);
-    if (given.kind !== "length" && given.kind !== "count") return wrong(`"${value}" is ${isA[given.kind]}. A size is a length or a count.`, l);
-    d.sizes.push({ name, at: l.at, given });
+    if (/^worked out\b/.test(value)) return wrong(`A size that is worked out has no range here. Say what it may be under "must hold:", as in "${name} is at least 250 mm".`, l);
+    const [, one, from, to] = /^(.+?), from (.+) to (.+)$/.exec(value) ?? [undefined, value];
+    const given = readAmount(one!.split(/\s+/));
+    if (!given) return wrong(`"${one}" is not an amount, such as 18 mm, nor a count, such as 5.`, l);
+    if (given.kind !== "length" && given.kind !== "count") return wrong(`"${one}" is ${isA[given.kind]}. A size is a length or a count.`, l);
+    if (!from) return void d.sizes.push({ name, at: l.at, given });
+    const last = readAmount(to!.split(/\s+/));
+    const first = readAmount(from.includes(" ") || !last?.unit ? from.split(/\s+/) : [from, last.unit]); // "from 450 to 1100 mm"
+    if (first?.kind !== given.kind || last?.kind !== given.kind) return wrong(`The range of ${name} should be from ${isA[given.kind]} to ${isA[given.kind]}, as in "${given.kind === "count" ? "5, from 2 to 8" : "740 mm, from 450 to 1100 mm"}".`, l);
+    if (given.value.compare(first.value) < 0 || given.value.compare(last.value) > 0) return wrong(`${name} is ${one}, which is not from ${from} to ${to}.`, l);
+    d.sizes.push({ name, at: l.at, given, range: [first, last] });
   }
   // sizes such as "plinth" and "seat width" are single names, and none has a slot
   function goodNameOfSize(name: string, l: Line): boolean {

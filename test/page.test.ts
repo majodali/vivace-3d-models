@@ -76,6 +76,15 @@ test("in a browser", { skip }, async (t) => {
     assert.equal(await verdict(), "sound");
     assert.ok(!(await p.isVisible("#stale")));
   });
+  await t.test("a size with a range slides over that range, and what was tried is told", async () => {
+    await open("bookshelf");
+    await p.fill("#source", text("bookshelf").replace("shelves: 5", "shelves: 5, from 3 to 7").replace("must hold:", "must hold:\n    no parts float"));
+    const slide = p.locator("#sizes input[type=range]").nth(5);
+    assert.deepEqual([await verdict(), await slide.getAttribute("min"), await slide.getAttribute("max")], ["sound", "3", "7"]);
+    assert.match(await p.textContent("#rests"), /5 versions were tried/);
+    await at("shelves").fill("9");
+    assert.match(await p.textContent("#problems"), /"shelves" can be from 3 to 7, and is given 9/);
+  });
   await t.test("whose left is told", async () => {
     await open("armchair");
     assert.match(await p.textContent("#rests"), /Left and right are its own/);

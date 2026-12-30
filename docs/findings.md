@@ -93,5 +93,5 @@ and it came out because the builders took care to say so.
 ## F12. "Sound" says less than it sounds like
 
 Steps with nothing under them, and a table resting on its rails with its legs in the air, are
-sound: everything is settled, and nothing overlaps. Two of three builders pointed at this. So the
-reference says what is not looked at, and the tool may have to.
+sound: everything is settled, and nothing overlaps. Two of three builders pointed at this. A
+model can now ask for it, `no parts float` (G17), and it is for the author to ask (G18).

@@ -35,6 +35,7 @@ model Armchair
     its top is 60 mm below the left arm's top
 
   must hold:
+    no parts float
     seat width is at least 450 mm
 
   expect:

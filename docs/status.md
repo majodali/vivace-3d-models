@@ -10,18 +10,18 @@
 | 2. Reading trial | **Done**, 61 of 62 right, faults mended ([results](../trials/reading-1/results.md)). The mended texts have not been read again |
 | 3. Prototype, slice 1: the Bookshelf | **Done, for review.** From text to a page in which its sizes and its text can be changed ([reference.md](reference.md)) |
 | 4. Comparison with CadQuery, on boxes | **Done.** Agents can write the notation. No difference in accuracy, and the smaller model was slower with ours ([results](../trials/comparison-1/results.md)) |
-| 5. Slice 2: the Keepsake box | Next. Cutting, a hinge, a second engine |
-| 6. Larger solver, exports, links | Not started |
+| 5. Checks a model can ask for (G17 to G19) | **Done, for review.** Nothing floats, limits on measures and on places, the range of a size |
+| 6. Slice 2: the Keepsake box | Next. Cutting, a hinge, a second engine |
+| 7. Larger solver, exports, links | Not started |
 
 Slice 1 reads boxes, and relations along the three directions. It has its own exact solver
 and uses no geometry engine; OpenCascade is used to test it.
 
 ## For the maintainer
 
-**Asked:** should the tool point out a part that touches nothing? Two of the three builders who
-used the notation objected that steps hanging in the air are "sound". What holds a part up is
-physics (G8), but touching nothing is geometry. *Recommended:* yes, as a remark that leaves the model
-sound, since a molecule or an exploded view is meant to be like that.
+**Asked:** is overlap to stay on without being asked for? "We don't need to check for what users
+don't ask for" (G18) could be read as saying it is not. *Taken:* it stays, since two parts in one
+place contradict that parts take up space.
 
 **Chosen while building, open to correction:**
 
@@ -31,6 +31,10 @@ sound, since a molecule or an exploded view is meant to be like that.
 - `with` is the only thing a version can change. Adding a part to one is refused for now.
 - A model with a fault is still drawn, with the space that two parts share in red. One that
   cannot be worked out leaves the last good one on the page, faded, and says so.
+- An edge along an edge does not link two parts for `no parts float`, and a face against a face
+  does, however small.
+- A range is tried at its ends and at steps between. A fault that shows only between two steps is
+  missed. The result says what was tried.
 - The colours in the view are the viewer's. The language has no colour yet.
 
 **Chosen while writing, still open to correction:**

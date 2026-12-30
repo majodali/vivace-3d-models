@@ -46,7 +46,8 @@ export function tell(r: Report, source: string, parts = false): string {
     const n = r.model.parts.length;
     out.push("", "What this rests on",
       `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
-      `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap.` : "There is one part, so nothing can overlap."} Nothing in it moves.`,
+      `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap.` : "There is one part, so nothing can overlap."}`,
+      ...(r.ranges ? [`  ${r.ranges.tried} versions were tried over the ranges given: ${r.ranges.how}.`] : []),
       `  Left and right are ${r.model.left === "its own" ? "its own" : "as you face it"}${r.model.leftSaid ? "." : ", as the model does not say."}`);
   }
   return out.join("\n");

@@ -22,9 +22,9 @@ test("the file it shows says only what is so", () => {
 });
 
 test("each sentence it shows is read", () => {
-  const table = doc.slice(doc.indexOf("## Sentences"), doc.indexOf("In `must hold:` and `expect:`"));
-  const said = [...table.matchAll(/`([^`]* (?:is|are|touches) [^`]*)`/g)].map((m) => m[1]!).filter((t) => !/^is /.test(t));
-  assert.ok(said.length >= 8);
+  const table = doc.slice(doc.indexOf("## Sentences"), doc.indexOf("In `expect:`, also"));
+  const said = [...table.matchAll(/`([^`\n]*)`/g)].map((m) => m[1]!).filter((t) => /\S (is|are|touches|overlap|float)\b/.test(t));
+  assert.ok(said.length >= 15);
   for (const text of said) {
     const r = readSentence(text, { part: (n) => (["A", "B"].includes(n) ? n : undefined), size: (n) => n === "gap" });
     assert.ok("sentence" in r, `${text}: ${"problem" in r ? r.problem : ""}`);
