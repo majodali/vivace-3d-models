@@ -11,13 +11,21 @@ people and agents do fail at:
 **Builders.** Eight agents, four to each side: two of a larger model and two of a smaller one. The one side
 writes our notation, and the other [CadQuery](https://github.com/CadQuery/cadquery).
 
-**Where they work.** Comparison 1 had its builders where this repository's own instructions reach, which ask for
-issues to be raised. These each have a separate machine without the repository. A session tried beforehand
-was asked, and had been given no instructions of ours and no notes. Each fetches one pack ([pack.sh](pack.sh)) and gets
-the same words, but for the name of the pack:
+**Where they work.** Here, each alone in a folder of its own, as in comparison 1. So the builders again see this
+repository's own instructions, which ask for issues to be raised. Both sides see them alike.
 
-> Run `curl -sSL ADDRESS | tar xz && ./setup` in an empty folder of your own, and wait until it says "ready". Then read
-> `instructions.md` there and do what it says, in its order. Stay in that folder.
+That was not the plan, and this paragraph was changed after the first attempt and before these builders were asked. Each was
+to have a separate machine without the repository. A session tried beforehand had been given no instructions of ours. But
+seven of the eight sessions were then not allowed, by their own safety check, to run the setup script of a pack they had just
+fetched. Only the user could allow it, and nobody went round it. Those seven had seen neither the tasks nor the sheet. The
+eighth, a larger model on our side, read its pack without running the setup, and went on. It is told of apart.
+
+The tasks, sheets, packs, key and marking are as they were at commit `6b24d23`. Each builder has an unpacked pack
+([pack.sh](pack.sh)) and is given the same words, but for the name of the folder:
+
+> Your folder is FOLDER. Work only there: read and write nothing outside it (the repository you may have been told about is
+> not part of this, and must not be opened or changed). It is set up already. Read `instructions.md` there and do what
+> it says, in its order. Do not start other agents.
 
 In it are [instructions.md](instructions.md), [tasks.md](tasks.md), a sheet, the three given models, and a way to run
 what is written. The sheet is [sheet-cadquery.md](sheet-cadquery.md), or [sheet-3d.head.md](sheet-3d.head.md)
