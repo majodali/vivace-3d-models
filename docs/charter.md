@@ -75,9 +75,8 @@ What these produce can still be represented here, as a path or a pose.
 3. A prototype in TypeScript, one example at a time, from text to checks
    to a view that can be turned round.
 4. A comparison: whether agents build more accurately with this than with
-   [CadQuery](https://github.com/CadQuery/cadquery). *Proposed here, after the
-   first slice of step 3;* G12 has it before. A model that nothing can run cannot
-   be marked.
+   [CadQuery](https://github.com/CadQuery/cadquery). It comes after the first
+   slice of step 3 (G16): a model that nothing can run cannot be marked.
 
 Taken from Vivace's practice: a concept enters the core when an example
 needs it and stays when a second uses it; a text with two readings is

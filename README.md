@@ -22,11 +22,14 @@ part lid: a box, wall thickness high
 | [docs/model.md](docs/model.md) | The core model |
 | [docs/decisions.md](docs/decisions.md) | The maintainer's rulings, G1 onward |
 | [docs/findings.md](docs/findings.md) | What the work has taught |
-| [examples/](examples/README.md) | Ten models in the sketched notation |
+| [docs/reference.md](docs/reference.md) | What the prototype reads and answers today |
+| [docs/words.md](docs/words.md) | Words shared with the other Vivace projects, and where they pull apart |
+| [examples/](examples/README.md) | Eleven models in the notation |
 | [by-hand/](by-hand/) | The same models built by hand, to check every number in them |
 | [trials/](trials/) | Trials with readers |
 
-Nothing reads the notation yet.
+The prototype reads two of the examples so far, those made only of boxes. The part above is
+from a third, which it does not read yet.
 
 ## Build
 
@@ -37,3 +40,19 @@ npm install
 npm test
 npm run types
 ```
+
+## Try it
+
+```bash
+node src/cli.ts check examples/bookshelf.3d
+```
+```bash
+node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
+```
+
+The second writes a page to open in a browser. Change a size or the text, and the model is
+worked out again.
+
+## Licence
+
+[CC0 1.0](LICENSE). The packages it uses have their own.

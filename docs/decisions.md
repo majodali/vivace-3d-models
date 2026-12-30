@@ -106,3 +106,32 @@ sensibly." The comparison in the trials is with CadQuery, not OpenSCAD.
 
 Concerns, inconsistencies and gaps are to be raised as they are seen,
 including in what the maintainer has said.
+
+## G13. Shared words are defined, and their tensions noted
+
+On words that mean something else in another Vivace project, such as `must hold:`
+and `must:`: "we should define such terms and note tensions with other models, but
+there's no need to adjust." They are in [words.md](words.md).
+
+## G14. Viewpoints say whose left
+
+"A key issue with 3D. We should define viewpoints/reference points to qualify those
+terms where necessary. We'll end up with a small number of standard viewpoint
+definitions and terms, so they won't need to be defined per model."
+
+*Drafted since, open to correction:* three standard viewpoints, `as you face it`,
+`its own` and `on the map` ([model.md, section 4](model.md#41-whose-left-viewpoints)).
+
+## G15. The licence is a Creative Commons one
+
+"We should add a suitable CC license." CC0 1.0 was taken, as in vivace and
+vivace-transformations. *Why:* it is the only one of them that Creative Commons
+recommends for software. Open to correction. The engines and the viewer's
+library keep their own licences.
+
+## G16. The Bookshelf first; the comparison after it
+
+The first slice of the prototype is the Bookshelf, from text to a view in which its
+sizes can be changed. The Keepsake box is second. The comparison with CadQuery
+comes after the first slice, and not before the prototype as in G12: a model that
+nothing can run could only be marked by eye.

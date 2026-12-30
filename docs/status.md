@@ -4,42 +4,45 @@
 
 ## Where things stand
 
-| Step (G12) | |
+| Step (G12, G16) | |
 |---|---|
-| 1. Charter, core model, examples | **Done, for review.** Ten examples; every number in them built by hand and tested |
-| 2. Trials | Reading: **done**, 61 of 62 right, faults mended ([results](../trials/reading-1/results.md)). Comparison with CadQuery: not started, see below |
-| 3. Prototype | Not started. Nothing reads the notation |
-| 4. Larger solver, exports, links | Not started |
+| 1. Charter, core model, examples | **Done.** Eleven examples; every number in them built by hand and tested |
+| 2. Reading trial | **Done**, 61 of 62 right, faults mended ([results](../trials/reading-1/results.md)). The mended texts have not been read again |
+| 3. Prototype, slice 1: the Bookshelf | **Done, for review.** From text to a page in which its sizes and its text can be changed ([reference.md](reference.md)) |
+| 4. Comparison with CadQuery | Next. See below |
+| 5. Slice 2: the Keepsake box | Not started. Cutting, a hinge, a second engine |
+| 6. Larger solver, exports, links | Not started |
+
+Slice 1 reads boxes, and relations along the three directions. It has its own exact solver
+and uses no geometry engine; OpenCascade is used to test it.
 
 ## For the maintainer
 
-**Asked:**
+**Chosen while building, open to correction:**
 
-1. **Order of work.** The comparison with CadQuery needs models that can be run, or it can
-   only be marked by eye. *Recommended:* after the first slice of the prototype. This
-   changes G12.
-2. **The first slice.** *Recommended:* the Bookshelf, from text to a view in which its sizes
-   can be changed. It has sizes, relations, a size worked out, a pattern, checks and a
-   version refused, and needs only the linear solver (F5). The Keepsake box is second:
-   it adds cutting, a hinge and a second engine.
+- `touches` is tested, not only solved: two sides that are level and do not meet are a fault.
+- Checks and `because:` are compared by meaning to the digits written, so `gap is 197 mm` is
+  right when the tool says `197.25 mm`.
+- `with` is the only thing a version can change. Adding a part to one is refused for now.
+- A model with a fault is still drawn, with the space that two parts share in red. One that
+  cannot be worked out leaves the last good one on the page, faded, and says so.
+- The colours in the view are the viewer's. The language has no colour yet.
 
-**Chosen while writing, open to correction:**
+**Chosen while writing, still open to correction:**
 
 - The words. `add`, `cut`, `keep within`, `round`; `touches`, `level with`, `inside`;
   `part` for what takes up space and `zone` for what is to be kept clear.
 - Construction is in the order written. Relations are in no order.
 - Relations say where a part is when its joints are at the start. Joints say how it moves
   from there.
-- Left is the left of someone looking at the front.
 - Two parts that overlap are a problem unless that pair is excused.
 - The file ending `.3d`.
 
-**Not settled:** the open questions in [model.md, section 9](model.md#9-open-questions), and
-a licence for this repository. Vivace and vivace-transformations are CC0; OpenCascade's
-build for JavaScript is LGPL, which matters only if it is handed on with the tool.
+**Not settled:** the open questions in [model.md, section 9](model.md#9-open-questions).
 
 ## Next
 
-1. Slice 1, the Bookshelf: reader, linear solver, checks, view.
+1. The comparison, small at first: a few tasks made only of boxes, the same for both, marked
+   by where the parts are. CadQuery is known to agents from their training and this is not,
+   so this side needs the reference, and the results have to say so.
 2. Slice 2, the Keepsake box.
-3. Then the comparison, on models of those two kinds.

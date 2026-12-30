@@ -7,16 +7,19 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"by-hand/*.test.ts\"",
+    "test": "node --test \"by-hand/*.test.ts\" \"test/*.test.ts\"",
     "types": "tsc --noEmit"
   },
   "dependencies": {
+    "esbuild": "0.28.2",
     "manifold-3d": "4.0.0",
     "replicad": "1.2.2",
-    "replicad-opencascadejs": "1.2.1"
+    "replicad-opencascadejs": "1.2.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "@types/three": "0.188.0",
     "typescript": "7.1.2"
   }
 }

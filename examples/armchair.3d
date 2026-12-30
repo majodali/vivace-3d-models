@@ -1,0 +1,42 @@
+# Whose left: a chair's left is the left of someone who sits in it.
+
+model Armchair
+  about: a plain armchair, with a pocket for a book on the sitter's left
+  left and right: its own
+
+  sizes:
+    width: 750 mm
+    depth: 750 mm
+    height: 900 mm
+    arm width: 120 mm
+    seat width: worked out
+
+  part left arm: a box, arm width wide, depth deep, 620 mm high
+
+  part right arm: a box, arm width wide
+    its right is width right of the left arm's left
+    its front, back, top and bottom are level with the left arm's
+
+  part backrest: a box, 150 mm deep, height high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its back and bottom are level with the left arm's
+
+  part seat: a box, seat width wide, 300 mm high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its back touches the backrest's front
+    its front is level with the left arm's front
+    its top is 420 mm above the left arm's bottom
+
+  part book pocket: a box, 30 mm wide, 260 mm deep, 200 mm high
+    its right touches the left arm's left
+    it is centred on the left arm, front to back
+    its top is 60 mm below the left arm's top
+
+  must hold:
+    seat width is at least 450 mm
+
+  expect:
+    seat width is 510 mm
+    overall: 780 mm wide, 750 mm deep, 900 mm high

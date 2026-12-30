@@ -1,0 +1,137 @@
+# What the prototype reads
+
+The notation as it runs today: boxes, placed by relations. The core model
+([model.md](model.md)) goes much further. Anything it has that is not here is refused
+by name, never passed over.
+
+## Running it
+
+```bash
+node src/cli.ts check examples/bookshelf.3d
+```
+```bash
+node src/cli.ts check examples/bookshelf.3d "Low bookshelf" --with "shelves: 4" --with "width: 1 m"
+```
+```bash
+node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
+```
+
+`check` ends with 0 if everything the file says of itself is so, 1 if something is not,
+and 2 if the file cannot be read. `view` writes one page that needs nothing else and works
+without a network. In it, sizes and text can be changed, and everything is worked out again.
+
+## A file
+
+```
+# A remark, to the end of the line
+model Rack
+  about: boards between two sides
+  left and right: as you face it
+
+  sizes:
+    width: 600 mm
+    height: 1 m
+    shelves: 4
+    gap: worked out
+
+  made of: pine, 500 kg/m3
+
+  part left side: a box, 18 mm wide, 200 mm deep, height high
+  part right side: a box, 18 mm wide
+    its right is width right of the left side's left
+    its front, back, top and bottom are level with the left side's
+
+  part shelf {n}, for n from 1 to shelves: a box, 18 mm high
+    its left touches the left side's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+
+  relations:
+    shelf 1's bottom is level with the left side's bottom
+    shelf {n}'s bottom is gap above shelf {n - 1}'s top, for n from 2 to shelves
+    the last shelf's top is level with the left side's top
+
+  must hold:
+    gap is at least 200 mm
+      because: a paperback needs it
+
+  expect:
+    gap is 309.3 mm
+    overall: 600 mm wide, 200 mm deep, 1000 mm high
+
+  refused:
+    with shelves: 6
+      because: gap is 178.4 mm, and must be at least 200 mm
+
+model Low rack: a Rack
+  with height: 500 mm
+  with shelves: 3
+```
+
+Each level is indented by two spaces. A model can say these, in any order, each once
+apart from `part` and `with`:
+
+| | |
+|---|---|
+| `about:` | What it is, for a reader |
+| `left and right:` | Whose: `as you face it`, which is taken if nothing is said, or `its own` ([model.md, 4.1](model.md#41-whose-left-viewpoints)) |
+| `sizes:` | `NAME: AMOUNT`, or `NAME: worked out`. A length or a count |
+| `made of:` | `NAME, DENSITY`. Of all parts, or beneath a part of that one |
+| `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
+| `relations:` | What settles sizes and places. The same can stand beneath a part, where `its` and `it` are that part |
+| `must hold:` | Tested in every version. Settles nothing |
+| `expect:` | True of the model as written, to the digits written: 413 mm is said of 412.5, and 412.4 is not |
+| `refused:` | A version that is to fail, and why. If it fails for another reason, that is told |
+| `with SIZE: AMOUNT` | In a version of another model, the one thing it changes |
+
+**Units:** pm, nm, µm, mm, cm, m, km; mg, g, kg, t; kg/m3, g/cm3. A number with no
+unit is a count.
+
+**A name** is words, starting with a letter. It cannot have in it a word that sentences
+are made with (`is`, `of`, `above`, `level`, a unit) and cannot be only a side: `left side`
+is a name, and `left` is not.
+
+**A pattern** is `for n from A to B`, on a part or a sentence. A and B are whole numbers,
+sizes that are counts, or those and one number more or less. `{n}`, `{n - 1}` and
+`{n + 1}` are filled in. `the last shelf` is the last one made.
+
+## Sentences
+
+A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
+
+| | |
+|---|---|
+| `A's bottom touches B's top` | Level, facing each other, and with some of each against the other |
+| `A's left, front and back are level with B's` | Each with the same side of B. One side can be level with another: `A's top is level with B's bottom` |
+| `A's bottom is 9 mm above B's top` | Also `below`, `right of`, `left of`, `in front of`, `behind` |
+| `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
+| `A is centred on B, left to right` | Also `front to back`, `up and down`, or several. With none, all three |
+| `gap is 300 mm` | Two amounts. In `must hold:` also `is at least`, `is at most`, `is more than`, `is less than` |
+
+In `must hold:` and `expect:`, also `no parts overlap`, and an amount can be `mass`. In
+`expect:`, also `overall: AMOUNT wide, AMOUNT deep, AMOUNT high`.
+
+A sentence is read in every way it can be. If there are two, it is refused and both are told.
+
+## What it answers
+
+| | |
+|---|---|
+| **sound** | Everything is settled, and nothing is wrong |
+| **not sound** | Everything is settled, and a check fails, two parts overlap, or a size comes out as nothing or less |
+| **open** | Something is not settled. Told once for each relation that is missing |
+| **contradiction** | Lines that cannot all be so, which are named. Without any one of them, the others could be |
+| **cannot be read** | With the line, and the name that was probably meant |
+
+Two parts that overlap are always wrong here. Excusing a pair is not read yet.
+
+**What it rests on.** Amounts are fractions, and the relations are equations solved
+exactly, so nothing is lost to rounding: a failure by a thousandth of a millimetre is
+told. When a number has been cut short, `about` is said. Each relation is then tried
+again on the answer. Each size and place keeps the lines that settled it. The answers for
+the Bookshelf, the Low bookshelf, the Armchair and 100 bookshelves of other sizes are the
+same as OpenCascade gives for models built by hand
+([test/examples.test.ts](../test/examples.test.ts)).
+
+Where the whole model stands is not asked. Its front, bottom and left (or right, for
+`its own`) are put at 0.

@@ -56,8 +56,8 @@ relations. So a hole has an axis, and that axis can be spoken of.
 ## 4. Spaces, directions and places
 
 **Directions.** A space has six: right and left, back and front, up and down.
-Left and right are those of someone who looks at the front. (As coordinates,
-right, back and up are the positive x, y and z.) `wide` is left to right, `deep`
+(As coordinates, back is the positive y and up the positive z. Right is the
+positive x as you face it: see 4.1.) `wide` is left to right, `deep`
 is front to back, `high` is down to up, and `across` is through the middle of
 something round. An element faces as its space does unless a relation or a joint
 turns it.
@@ -80,6 +80,30 @@ turns it.
   another edge.
 
 **Units.** Every length and angle has one. A number without one is a count.
+
+### 4.1 Whose left: viewpoints
+
+Left and right depend on who is looking. Three standard viewpoints are defined here,
+once, and a model names one (G14).
+
+| `left and right:` | Where the looker is | Usual for | Also called |
+|---|---|---|---|
+| `as you face it` | In front, looking at its front | Boxes, cupboards, brackets, buildings seen from the street | House left, in a theatre |
+| `its own` | In its place, looking out at its front | People, seats, cars, ships, clothes | Proper left, port, stage left |
+| `on the map` | Above, with north away from them | Places outdoors. Also gives `north of`, `east of` and so on | |
+
+- **A model that does not say uses `as you face it`,** and the tool says so.
+- **A place goes with its element, a direction with the space the sentence is in.** In
+  a room, "the chair's left" is the sitter's left, and "300 mm left of" is the room's.
+- **The wrong one cannot be found by checking.** The mirror image of a model meets every
+  relation that the model does. So the tool always tells whose left it took, and the
+  view marks left and right on the floor.
+- **Front is said, not seen.** A table, a ball or a garden has none of its own, and takes
+  that of its space. `in front of` is always the space's front. In everyday speech it can
+  also mean "between it and me", which is not used here.
+- **A turn has the same trouble:** clockwise from one side is anticlockwise from the
+  other. The language has no such word. It says which place moves where: `its front
+  moving up`.
 
 **Positions** can be stated: `1 m right of the corner and 2 m back from it`. A
 position is always from a named place, never from an unspoken origin.
@@ -124,8 +148,8 @@ them out, and a solver is another. Neither changes what a model means.
 
 **Worked out from the start:** where every element faces along the directions of
 its space, each relation of position or size is a linear equation in one of
-three directions. Seven of the ten examples need little more than that before
-anything turns. It is what the first solver should do, and it can be exact.
+three directions. Eight of the eleven examples need little more than that before
+anything turns. The first solver does only this, exactly ([reference.md](reference.md)).
 
 ### 5.2 What the tool says of a model
 
@@ -183,19 +207,15 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
 
 ## 9. Open questions
 
-1. **`must hold:`** has the meaning it has in vivace-transformations, a test.
-   In vivace-visualization `must:` is also a wish the layout tries to meet,
-   which here is a relation. The words are close and the meanings are not.
+1. **Saying whose left within a sentence**, as in `the chair's left, as you face it`.
+   No example needs it yet.
 2. **Time.** A trajectory carries a time, and physics owns time (G8). Whether a
    motion is a line, a run of poses or both is not settled.
 3. **Shapes with no simple name**, such as a tree or a car's body, will come
    from files. How places are given to them is sketched only for ground.
 4. **How much an author can define**: a new shape word, a new relation, a new
    joint. "Every word is defined in the core's terms" (G11) needs a way to do so.
-5. **Whose left?** Left is that of someone looking at the front (§4), as with a
-   cupboard. For a car, a chair or a person, left is commonly their own, which is
-   the other side.
-6. **`level with`** is said of heights, and also of sides that are flush. No reader
+5. **`level with`** is said of heights, and also of sides that are flush. No reader
    was misled, but "level with the room's front" sounds like a height.
-7. **A model whose parts are models** has checks of its own and theirs. Which
+6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?

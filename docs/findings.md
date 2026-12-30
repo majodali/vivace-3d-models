@@ -55,3 +55,26 @@ transformation that had no meaning for most models (`Pull apart`).
 Folded up, the lamp's shade goes into its base, inside the limits stated for its joints. The
 example does not claim otherwise, and it was found only by trying. So the tool says where it
 looked for overlaps, and where it did not ([model.md, section 6](model.md#6-joints-and-poses)).
+
+## F8. A mirror image satisfies every relation
+
+Read the armchair with left and right the other way about, and every relation and every
+check still holds: it is the same chair in a mirror, with the book pocket on the wrong arm.
+So no check can find this mistake. That is why whose left it is has to be said or told
+([model.md, 4.1](model.md#41-whose-left-viewpoints)), and why the view writes left and right
+on the floor. Pinned in [examples.test.ts](../test/examples.test.ts).
+
+## F9. The tool found the author's mistake at its first reading
+
+The first text of the armchair said `its left is width left of the left arm's right`, which
+is the wrong way round. It was read once by its author and looked right. The prototype said
+that the seat was −750 mm wide. A sign that comes out wrong is told first, and alone,
+since most of what follows from it is not worth reading.
+
+## F10. What is wrong has many consequences, and one cause is worth telling
+
+One missing relation left a size and four shelves open, and the first version told all five.
+One unit left out was told three times. Now a relation that is missing is taken as given once
+it has been told, so that what only follows from it is not told as well, and a line that
+fails only because an earlier one did says nothing. Each of the 28 broken texts in
+[broken.test.ts](../test/broken.test.ts) is told at its cause.

@@ -1,7 +1,8 @@
 # Examples
 
-Ten models in a sketched notation ([docs/model.md](../docs/model.md)), chosen to
-pull the core in different directions. Nothing reads them yet. Every number under
+Eleven models in a sketched notation ([docs/model.md](../docs/model.md)), chosen to
+pull the core in different directions. The prototype reads the Bookshelf and the
+Armchair ([docs/reference.md](../docs/reference.md)). Every number under
 `expect:` and `refused:` is checked by building the model by hand
 ([by-hand/](../by-hand/)).
 
@@ -9,6 +10,7 @@ pull the core in different directions. Nothing reads them yet. Every number unde
 |---|---|---|
 | [keepsake-box.3d](keepsake-box.3d) | Made object | Parts, named places, a hinge, a check over a range |
 | [bookshelf.3d](bookshelf.3d) | Made object | Sizes that can be changed, a size worked out, a pattern, a version made from another, a version refused |
+| [armchair.3d](armchair.3d) | Made object | Whose left: the chair's own |
 | [shelf-bracket.3d](shelf-bracket.3d) | Made object, CAD/CAM | Construction: add, keep within, cut, round. Allowance, volume, surface, mass |
 | [belt-drive.3d](belt-drive.3d) | Made object | Tangent lines, a closed line, a distance worked out from a length |
 | [desk-lamp.3d](desk-lamp.3d) | Mechanism | A chain of joints on points and lines, a pose that is solved, two answers |
