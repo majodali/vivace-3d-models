@@ -86,7 +86,7 @@ const screen = readFileSync(new URL("../trials/comparison-2/answers/3d-larger-1/
 function asked(source: string, ...lines: string[]) {
   const f = read(`${source.replace(/\n  must hold:\n(?: {4}.*\n)*/, "\n").replace(/\n  expect:[\s\S]*$/, "\n")}\n  must hold:\n${lines.map((l) => `    ${l}\n`).join("")}`);
   assert.deepEqual(f.problems, []);
-  const r = check(f.models, f.models[0]!.name, [], second);
+  const r = check(f.models, f.models[0]!.name, [], { second });
   return { r, told: r.mustHold.length ? r.mustHold.map((c) => `${c.holds ? "yes" : "NO"}: ${c.found}`) : r.problems.map((p) => p.text) };
 }
 

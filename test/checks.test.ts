@@ -8,7 +8,7 @@ import { box, gap, type V } from "../by-hand/kernel.ts";
 import { check } from "../src/check.ts";
 import { Fraction } from "../src/fraction.ts";
 import { read } from "../src/read.ts";
-import { groups, meeting, type Solid } from "../src/solids.ts";
+import { groups, meeting, type Solid, wholeBox } from "../src/solids.ts";
 import { lines } from "../src/tell.ts";
 import { readAmount } from "../src/units.ts";
 
@@ -81,7 +81,7 @@ test("may float: the parts named, and no others", () => {
 test("a face against a face is a link, and an edge along an edge is not", () => {
   const s = (at: V, size: V): Solid => {
     const [x, y, z] = at.map((from, i): [Fraction, Fraction] => [Fraction.of(from), Fraction.of(from + size[i]!)]) as [Solid["box"]["x"], Solid["box"]["y"], Solid["box"]["z"]];
-    return { box: { x, y, z }, ball: false, cuts: [] };
+    return wholeBox({ x, y, z });
   };
   const a = s([0, 0, 0], [10, 10, 10]);
   assert.equal(meeting(a, s([10, 9, 9], [5, 5, 5])).touch, true);

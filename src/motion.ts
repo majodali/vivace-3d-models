@@ -5,7 +5,7 @@ import type { Model } from "./build.ts";
 import { Fraction } from "./fraction.ts";
 import type { Problem } from "./outline.ts";
 import { axisOf } from "./sentence.ts";
-import { axes, type Box, pieces, placed, round, type Solid } from "./solids.ts";
+import { axes, type Box, pieces, placed, round, type Solid, solidOf } from "./solids.ts";
 import { endOf, type Worked } from "./work.ts";
 
 /** Each point p goes to m p + t. */
@@ -27,7 +27,7 @@ export interface Motion {
 export function motionOf(m: Model, w: Worked): Motion {
   const { zero, one, half } = Fraction;
   const problems: Problem[] = [];
-  const box = (n: string): Box => w.parts.find((p) => p.part.name === n)!.box;
+  const box = (n: string): Box => (w.parts.find((p) => p.part.name === n) ?? w.parts.flatMap((p) => p.shapes).find((s) => s.shape.name === n)!).box;
   /** For each hinge: the direction it turns about, a point on it, and which way the angle grows. */
   const about = new Map<string, { k: number; o: Fraction[]; sign: Fraction }>();
   for (const p of m.parts) {
@@ -119,7 +119,7 @@ const ballAt = (b: Box, t: Turn): Box => {
 /** The solid after its turn, if it still faces the directions of the space. A ball always does. */
 export function settled(s: Solid, t: Turn | undefined): Solid | undefined {
   if (!t) return s;
-  if (s.ball) return { box: ballAt(s.box, t), ball: true, cuts: [] };
+  if (s.ball) return solidOf([{ do: "start", form: { kind: "ball", box: ballAt(s.box, t) } }]);
   return quarter(t) ? placed(s, (b) => moved(b, t)) : undefined;
 }
 /** The box round some solids, each turned. */

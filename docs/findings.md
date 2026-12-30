@@ -178,3 +178,35 @@ The search and the tool's own engine each work out how deep two parts are in eac
 engine was wrong, in two ways, and had been since slice 2. After a quarter turn it told how thick the shared space is, and not how far it is to
 get out. And it cut a hollow part into other boxes once that part had been turned, so its depth jumped at 90°. Neither changed whether
 something overlaps, only how deep it was said to be.
+
+## F21. A full engine can be wrong and say nothing, and a second one shows it
+
+OpenCascade makes the Shelf bracket to about one part in ten million, and what is only drilled and arched to 15 digits. Then
+it was given some 1,200 parts made at random, of a box and one to four boxes, balls and cylinders. Six came out wrong with no error, some by half of their
+volume and more, and two with a volume below nothing on the way. Counting random points showed which engine was right. The causes:
+
+- A cylinder or a ball that only just touches a flat side, or whose edge lies along one, in four of them. Its own test, which has to be asked for, finds these.
+- Joining the faces of a ball up again, to tidy them, in two. Without the tidying they are right.
+
+Asked to round an edge, it also rounds whatever goes on from it without a corner, and does not say so. At an edge that ended at a round
+hole it once added where it should have taken away, and its own test found nothing wrong. So now its test is put to every step, a second try
+is made without the tidying, what a rounding adds or takes is held against what it should be, and an edge that does not end squarely is refused. After that, on some 330 more parts with roundings, the two
+engines agreed on every one that was made ([test/engines.test.ts](../test/engines.test.ts)). About one part in 200 is refused that could be made.
+
+Manifold was the second opinion, and it was wrong once too, or rather what was written for it here: it filled a rounding straight through a slot. Our own surface of a part made of boxes was
+wrong as well, by a factor in one term, on every part tried. No test had asked for it. Three ways to the same number found all of this.
+
+## F22. What a full engine costs in a page
+
+| The page of the Shelf bracket | |
+|---|---|
+| Size | 11.1 MB, and 0.7 MB for a model of boxes, which needs no engine |
+| Ready after | 1.9 s, in Chromium |
+| After a change of a size | 0.2 to 0.3 s, of which the second opinion is 0.1 s |
+
+So the engines are put in only where the model needs them. OpenCascade comes under the LGPL 2.1 and Manifold under the Apache License 2.0, and both
+go into such a page with their engine.
+
+An engine says how far apart two solids are, and 0 when they touch, along an edge or at a point too. It does not say whether a face lies against a face, which is
+what `touches` and `no parts float` need. Moving one of them a thousandth of a millimetre each way and asking what they then share does. A peg in its hole
+and a roller on a plank link, and a box edge to edge with another does not, as with boxes alone.

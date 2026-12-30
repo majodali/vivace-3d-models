@@ -2,18 +2,36 @@
 
 import { Fraction } from "./fraction.ts";
 import { outline, type Line, type Problem } from "./outline.ts";
-import { axisOf, reserved, type Side, sides } from "./sentence.ts";
+import { type Axis, axisOf, type Kind, reserved, type Side, sides } from "./sentence.ts";
 import { type Amount, isA, readAmount } from "./units.ts";
 
-export interface Pattern { slot: string; from: string; to: string; at: number }
+/** "for n from 1 to 5", or "for side in left, right". */
+export type Pattern = { slot: string; at: number } & ({ from: string; to: string; words?: undefined } | { words: string[] });
 /** `range`: what the size may be changed to, both ends included. */
 export interface SizeLine { name: string; at: number; given?: Amount; range?: [Amount, Amount] }
 /** A sentence not yet read: its names depend on what the patterns make. */
 export interface Said { text: string; at: number; pattern?: Pattern; because?: string }
 export interface Material { name: string; density: Amount; at: number }
-export interface Dimension { by: string; which: "wide" | "deep" | "high" | "across" }
-export interface ShapeLine { name: string; at: number; pattern?: Pattern; ball: boolean; dimensions: Dimension[]; relations: Said[] }
-export interface PartLine extends ShapeLine { madeOf?: Material; cuts: ShapeLine[]; joints: JointLine[] }
+export type Way = "wide" | "deep" | "high" | "across" | "long";
+export interface Dimension { by: string; which: Way }
+/** How far a made thing may be from its size: so much more, or less than 0 for less. */
+export interface Allowance { from: Fraction; to: Fraction; which: Way; at: number }
+export interface ShapeLine {
+  name: string; at: number; pattern?: Pattern; kind: Kind; dimensions: Dimension[]; relations: Said[];
+  /** Of a cylinder: which way its axis runs, and whether it has no ends. */
+  along?: Axis; endless?: boolean;
+  allowance?: Allowance;
+}
+/** What is done to make a part, in the order written. */
+export type StepLine = { do: "start" | "add" | "keep" | "cut"; shape: ShapeLine } | { do: "round"; edge: string; by: string; at: number; pattern?: Pattern };
+export interface PartLine {
+  name: string; at: number; pattern?: Pattern; madeOf?: Material; joints: JointLine[]; relations: Said[];
+  /** "part lid: a box": it starts with a shape that has its name. Otherwise its shapes have names of their own. */
+  plain: boolean;
+  steps: StepLine[];
+  /** What it begins with is wrong, and that has been told. */
+  spoiled?: true;
+}
 /** Fixed to another part, or hinged to it. */
 export interface JointLine { to: string; at: number; hinge?: Hinge }
 export interface Hinge {
@@ -151,54 +169,125 @@ export function read(source: string): File {
   function pattern(text: string, l: Line): { text: string; pattern?: Pattern } {
     const m = /^(.*?), for (\w+) from (.+?) to (.+)$/.exec(text);
     if (m) return { text: m[1]!, pattern: { slot: m[2]!, from: m[3]!, to: m[4]!, at: l.at } };
-    if (/, for (every|each|\w+ in) /.test(text)) wrong(`This version reads only patterns of the form "for n from 1 to 5".`, l);
+    const named = /^(.*?), for (\w+) in (.+)$/.exec(text);
+    if (named) {
+      const words = named[3]!.split(/\s*,\s*|\s+and\s+/);
+      const bad = words.find((w) => !/^\p{L}[\p{L}\p{N}-]*$/u.test(w)) ?? words.find((w, i) => words.indexOf(w) !== i);
+      if (bad !== undefined) wrong(`"for ${named[2]} in ${named[3]}" needs a list of different words, as in "for side in left, right".`, l);
+      return { text: named[1]!, pattern: { slot: named[2]!, words, at: l.at } };
+    }
+    if (/, for (every|each) /.test(text)) wrong(`This version reads patterns of the form "for n from 1 to 5" and "for side in left, right".`, l);
     return { text };
   }
 
   function part(d: Definition, l: Line): void {
-    const m = /^part (.+?):\s*(.+)$/.exec(l.text);
-    if (!m) return wrong(`A part is written "part NAME: a box, ...".`, l);
-    const made = shape(m[1]!, m[2]!, l, "part");
-    if (!made) return;
-    const p: PartLine = { ...made, cuts: [], joints: [] };
+    const m = /^part (.+?):\s*(.*)$/.exec(l.text);
+    if (!m) return wrong(`A part is written "part NAME: a box, ...", or "part NAME:" with "start with NAME: a box, ..." beneath.`, l);
+    const plain = m[2] !== "";
+    let p: PartLine;
+    if (plain) {
+      const made = shape(m[1]!, m[2]!, l, "part");
+      if (!made) return;
+      p = { name: made.name, at: l.at, joints: [], relations: [], plain, steps: [{ do: "start", shape: made }], ...(made.pattern ? { pattern: made.pattern } : {}) };
+      if (made.endless) return wrong(`${made.name} would have no ends. Only what is cut away, or what a part is kept within, can be endless.`, l);
+    } else {
+      const { text: name, pattern: q } = pattern(m[1]!, l);
+      if (!goodName(name, l, "part")) return;
+      p = { name, at: l.at, joints: [], relations: [], plain, steps: [], ...(q ? { pattern: q } : {}) };
+    }
     for (const u of l.under) {
       const of = /^made of:\s*(.*)$/.exec(u.text);
-      const no = /^(add|start with|keep within|round|looks|allowance)\b/.exec(u.text);
+      const no = /^(looks|chamfer|hollow out)\b/.exec(u.text);
       if (of) { nothingUnder(u); const m = material(of[1]!, u); if (m) p.madeOf = m; }
-      else if (/^cut\b/.test(u.text)) cut(p, u);
+      else if (/^(start with|add|keep within|cut)\b/.test(u.text)) step(p, u);
+      else if (/^round\b/.test(u.text)) rounding(p, u);
       else if (/^(fixed|hinged) to\b/.test(u.text)) joint(p, u);
+      else if (/^allowance\b/.test(u.text) && p.steps[0]?.do === "start" && plain) allowance(p.steps[0].shape, u);
       else if (u.text === "relations:") wrong(`Relations stand right beneath a part, without "relations:" over them.`, u);
       else if (no) wrong(`This version does not read "${no[1]}" yet.`, u);
       else p.relations.push(said(u, false));
     }
+    if (p.spoiled) return;
+    if (!plain && !p.steps.length) return wrong(`Nothing says what ${p.name} is. Write "part ${p.name}: a box, ...", or "start with NAME: a box, ..." beneath it.`, l);
     d.parts.push(p);
   }
 
-  /** "a box, 18 mm wide" or "a ball, 16 mm across". */
+  /** "a box, 18 mm wide", "a ball, 16 mm across" or "a cylinder, 8 mm across, 20 mm high, standing". */
   function shape(head: string, text: string, l: Line, what: string): ShapeLine | undefined {
     const { text: name, pattern: p } = pattern(head, l);
     if (!goodName(name, l, what)) return undefined;
-    const [kind, ...rest] = text.split(/\s*,\s*/);
-    if (kind !== "a box" && kind !== "a ball") return void wrong(`"${kind}" is not a shape this version can make. It makes a box and a ball.`, l);
-    const ball = kind === "a ball";
-    const dimensions: Dimension[] = [];
+    const [first, ...rest] = text.split(/\s*,\s*/);
+    const kind = (["box", "ball", "cylinder"] as const).find((k) => first === `a ${k}`);
+    if (!kind) return void wrong(`"${first}" is not a shape this version can make. It makes a box, a ball and a cylinder.`, l);
+    const s: ShapeLine = { name, at: l.at, kind, dimensions: [], relations: [], ...(p ? { pattern: p } : {}) };
     for (const r of rest) {
-      const [, by, which] = (ball ? /^(.+) (across)$/ : /^(.+) (wide|deep|high)$/).exec(r) ?? [];
-      if (!by) wrong(ball ? `"${r}" does not say how big the ball is, as "16 mm across" does.` : `"${r}" does not say how wide, deep or high the box is, as "18 mm wide" does.`, l);
-      else if (dimensions.some((x) => x.which === which)) wrong(`How ${which} "${name}" is, is said twice.`, l);
-      else dimensions.push({ by, which: which as "wide" });
+      const way = /^standing$|^lying (front to back|left to right)$/.exec(r);
+      if (kind === "cylinder" && way) {
+        if (s.along) wrong(`Which way "${name}" lies is said twice.`, l);
+        s.along = !way[1] ? "z" : way[1] === "front to back" ? "y" : "x";
+        continue;
+      }
+      if (r === "endless") {
+        if (kind !== "cylinder") return void wrong(`This version makes a cylinder endless, along its axis, and not ${first}.`, l);
+        s.endless = true;
+        continue;
+      }
+      const [, by, which] = ({ box: /^(.+) (wide|deep|high)$/, ball: /^(.+) (across)$/, cylinder: /^(.+) (across|long|high)$/ }[kind].exec(r) ?? []) as (string | undefined)[];
+      if (!by) wrong({ box: `"${r}" does not say how wide, deep or high the box is, as "18 mm wide" does.`, ball: `"${r}" does not say how big the ball is, as "16 mm across" does.`, cylinder: `"${r}" does not say how big the cylinder is or which way it lies, as "8 mm across", "20 mm high", "standing" and "lying front to back" do.` }[kind], l);
+      else if (s.dimensions.some((x) => x.which === which || (which !== "across" && x.which !== "across" && kind === "cylinder"))) wrong(`How ${which} "${name}" is, is said twice.`, l);
+      else s.dimensions.push({ by, which: which as Way });
     }
-    return { name, at: l.at, ball, dimensions, relations: [], ...(p ? { pattern: p } : {}) };
+    if (kind !== "cylinder") return s;
+    const length = s.dimensions.find((x) => x.which !== "across");
+    if (!s.along) return void wrong(`Which way the cylinder "${name}" lies is not said. Say "standing", "lying front to back" or "lying left to right".`, l);
+    if (s.endless && length) return void wrong(`"${name}" is endless, and is also ${length.by} ${length.which}.`, l);
+    if (length?.which === "high" && s.along !== "z") return void wrong(`"${name}" lies, so how high it is, is how far it is across. Say "${length.by} long" of the way that it lies.`, l);
+    return s;
   }
 
-  function cut(p: PartLine, l: Line): void {
-    const m = /^cut (.+?):\s*(.+)$/.exec(l.text);
-    if (!m) return wrong(`What is cut away is written "cut NAME: a box, ...", with where it is beneath.`, l);
-    const made = shape(m[1]!, m[2]!, l, "cut");
+  function step(p: PartLine, l: Line): void {
+    const m = /^(start with|add|keep within|cut) (.+?):\s*(.+)$/.exec(l.text);
+    const word = /^(start with|add|keep within|cut)/.exec(l.text)![1]!;
+    if (!m) return wrong(`This is written "${word} NAME: a box, ...", with where it is beneath.`, l);
+    const does = ({ "start with": "start", add: "add", "keep within": "keep", cut: "cut" } as const)[word as "add"] as "start" | "add" | "keep" | "cut";
+    if ((does === "start" || does === "add") && p.plain) return wrong(`${p.name} is one shape by its own line, so "${p.name}'s top" is that shape's. To make it from several, write "part ${p.name}:" with nothing after it, and "start with NAME: a box, ..." beneath, so that each has a name.`, p.at, l);
+    if (p.spoiled) return;
+    if (!p.steps.length) p.spoiled = true; // until the first step has been read
+    if ((does === "start") === !!p.steps.length) return wrong(does === "start" ? `${p.name} starts once. What comes after is "add", "keep within" or "cut".` : `${p.name} has nothing yet to ${word === "keep within" ? "keep" : word === "add" ? "add to" : "cut from"}. It begins with "start with NAME: a box, ...".`, l);
+    const made = shape(m[2]!, m[3]!, l, "shape");
     if (!made) return;
-    if (made.ball || p.ball) return wrong(`This version cuts boxes from boxes, and ${made.ball ? "no balls" : "nothing from a ball"}.`, l);
-    made.relations = l.under.map((r) => said(r, false));
-    p.cuts.push(made);
+    if (made.endless && (does === "start" || does === "add")) return wrong(`${p.name} would have no ends. Only what is cut away, or what a part is kept within, can be endless.`, l);
+    if (does === "start" && made.pattern) return wrong(`${p.name} starts with one shape. The others are added.`, l);
+    for (const u of l.under) if (/^allowance\b/.test(u.text)) allowance(made, u); else made.relations.push(said(u, false));
+    delete p.spoiled;
+    p.steps.push({ do: does, shape: made });
+  }
+
+  /** "round the edge where A's top meets B's front: 4 mm" */
+  function rounding(p: PartLine, l: Line): void {
+    const m = /^round (.+):\s*(.+)$/.exec(l.text);
+    nothingUnder(l);
+    if (!m) return wrong(`This is written "round the edge where the foot's top meets the upright's front: 4 mm", or "round the lid's top front edge: 4 mm".`, l);
+    if (p.spoiled) return;
+    if (!p.steps.length) return (p.spoiled = true), wrong(`${p.name} has nothing yet to round. It begins with "start with NAME: a box, ...".`, l);
+    const { text: edge, pattern: q } = pattern(m[1]!, l);
+    p.steps.push({ do: "round", edge, by: m[2]!, at: l.at, ...(q ? { pattern: q } : {}) });
+  }
+
+  /** "allowance: 0 to +0.2 mm across" */
+  function allowance(s: ShapeLine, l: Line): void {
+    nothingUnder(l);
+    const m = /^allowance: ([+-]?[\d.]+(?: \S+)?) to ([+-]?[\d.]+(?: \S+)?) (wide|deep|high|across|long)$/.exec(l.text);
+    const [first, last] = m ? [m[1]!, m[2]!].map((t) => readAmount(t.replace(/^\+/, "").split(" "))) : [];
+    const unit = last?.unit || first?.unit;
+    if (!m || !first || !last || !unit) return wrong(`An allowance is written "allowance: 0 to +0.2 mm across", or "allowance: -0.1 to +0.1 mm wide".`, l);
+    const [from, to] = [first, last].map((a) => (a.unit ? a : readAmount([String(a.value.decimal(9).text), unit])!)) as [Amount, Amount];
+    if (from.kind !== "length" || to.kind !== "length") return wrong(`An allowance is a length, and this is ${isA[from.kind !== "length" ? from.kind : to.kind]}.`, l);
+    if (from.value.compare(to.value) >= 0) return wrong(`An allowance goes from the least to the most, as in "-0.1 to +0.1 mm wide".`, l);
+    const which = m[3] as Way;
+    if (s.allowance) return wrong(`${s.name} has two allowances. This version reads one for each shape.`, s.allowance.at, l);
+    if (!s.dimensions.some((d) => d.which === which)) return wrong(`The line of ${s.name} does not say how ${which} it is, so there is nothing that this allows more or less of.`, s.at, l);
+    s.allowance = { from: from.value, to: to.value, which, at: l.at };
   }
 
   function joint(p: PartLine, l: Line): void {
@@ -218,6 +307,7 @@ export function read(source: string): File {
     if (!call) return wrong(`A hinge needs one line beneath it, with what its angle is called and how far it goes: "called lid angle, from 0° to 100°".`, l);
     nothingUnder(l.under[0]!);
     if (!goodName(call[1]!, l.under[0]!, "hinge")) return;
+    if (call[1] === "allowance") return wrong(`"allowance" cannot be the name of a hinge, because "at every allowance" is said of what is made a little off its size.`, l.under[0]!);
     const [from, until] = [call[2]!, call[3]!].map((a) => readAmount(a.split(/\s+/)));
     if (from?.kind !== "angle" || until?.kind !== "angle") return wrong(`How far a hinge goes is written in degrees: "from 0° to 100°".`, l.under[0]!);
     if (from.value.sign() > 0 || until.value.sign() < 0 || from.value.compare(until.value) >= 0) return wrong(`The relations say where a part is at 0°, so a hinge goes from 0° or less to 0° or more.`, l.under[0]!);

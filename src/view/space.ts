@@ -7,8 +7,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 export type V = [number, number, number];
 export interface Drawn {
   name: string; group: number;
-  /** Triangles by their corners, or a ball. */
-  skin: V[] | { middle: V; radius: number };
+  /** Triangles by their corners, a ball, or what an engine made: triangles with the way each corner faces, and edges as pairs of ends. */
+  skin: V[] | { middle: V; radius: number } | { corners: V[]; facing: V[]; edges: V[] };
   /** Where it has been turned to, as three.js reads it: by rows. */
   turn?: number[] | undefined;
   /** It is in the way of another. */
@@ -78,11 +78,16 @@ export class Space {
     for (const p of s.parts) {
       const turn = new T.Matrix4();
       if (p.turn) turn.set(...(p.turn as Parameters<T.Matrix4["set"]>));
-      const ball = !Array.isArray(p.skin);
+      const ball = "radius" in p.skin;
+      const points = (vs: V[]) => new T.BufferGeometry().setFromPoints(vs.map((v) => new T.Vector3(...v)));
       let geometry: T.BufferGeometry;
-      if (!Array.isArray(p.skin)) geometry = new T.SphereGeometry(p.skin.radius, 64, 32).translate(...p.skin.middle);
-      else {
-        geometry = new T.BufferGeometry().setFromPoints(p.skin.map((v) => new T.Vector3(...v)));
+      let edges: T.BufferGeometry | undefined;
+      if ("radius" in p.skin) geometry = new T.SphereGeometry(p.skin.radius, 64, 32).translate(...p.skin.middle);
+      else if ("corners" in p.skin) {
+        geometry = points(p.skin.corners).setAttribute("normal", new T.Float32BufferAttribute(p.skin.facing.flat(), 3));
+        edges = points(p.skin.edges).applyMatrix4(turn);
+      } else {
+        geometry = points(p.skin);
         geometry.computeVertexNormals(); // no corner is shared, so each face is flat
       }
       geometry.applyMatrix4(turn);
@@ -93,7 +98,7 @@ export class Space {
       mesh.name = p.name;
       mesh.castShadow = mesh.receiveShadow = true;
       this.things.add(mesh);
-      if (!ball) this.things.add(new T.LineSegments(new T.EdgesGeometry(geometry), new T.LineBasicMaterial({ color: p.clash ? 0xb3261e : 0x4a3d2c })));
+      if (!ball) this.things.add(new T.LineSegments(edges ?? new T.EdgesGeometry(geometry), new T.LineBasicMaterial({ color: p.clash ? 0xb3261e : 0x4a3d2c })));
     }
     if (this.bounds.isEmpty()) this.bounds.set(new T.Vector3(...s.reach.from), new T.Vector3(...s.reach.to));
     for (const b of s.wrong) {

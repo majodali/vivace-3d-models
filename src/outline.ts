@@ -43,7 +43,7 @@ export function outline(source: string): { lines: Line[]; problems: Problem[] } 
   const problems: Problem[] = [];
   const open = [top]; // the line that each depth is beneath
   source.split(/\r?\n/).forEach((raw, i) => {
-    const text = raw.trim();
+    const text = raw.trim().replace(/\s+/g, " ");
     const at = i + 1;
     if (!text || text.startsWith("#")) return;
     const lead = raw.slice(0, raw.length - raw.trimStart().length);

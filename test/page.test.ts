@@ -14,6 +14,15 @@ test("the page holds its text safely, and needs nothing from elsewhere", async (
   assert.equal(html.match(/<script>/g)!.length, 2);
   assert.ok(html.includes("<title>&lt;b>.3d</title>"));
   assert.ok(!/(src|href)="?https?:/.test(html));
+  assert.ok(html.length < 1e6 && !html.includes('id="full"'), "with nothing round in it, it is small");
+});
+
+test("with something round in it, the page has the engines, and the license of each", async () => {
+  const html = await write(text("shelf-bracket"), "shelf-bracket.3d");
+  assert.equal(html.match(/<script>/g)!.length, 2);
+  for (const id of ["full", "second"]) assert.equal(html.split(`<script type="text/plain" id="${id}">`).length, 2);
+  for (const words of ["GNU LESSER GENERAL PUBLIC LICENSE", "Version 2.1, February 1999", "Apache License"]) assert.ok(html.includes(words), words);
+  assert.ok(!/(src|href)="?https?:/.test(html));
 });
 
 // Playwright is not among this project's packages, because only this test uses it.
@@ -107,6 +116,32 @@ test("in a browser", { skip }, async (t) => {
     await p.click("#shut");
     assert.equal(await p.inputValue("#hinges input[type=number]"), "0");
     assert.equal(await p.textContent("#clash"), "");
+  });
+  await t.test("a bracket is made in the page, and made again when it is changed", async () => {
+    await open("shelf-bracket");
+    const settled = (what: string) => p.waitForFunction((w: string) => document.querySelector("#verdict")!.textContent === w, what, { timeout: 15000 });
+    await settled("sound");
+    assert.match(await p.textContent("#rests"), /bracket was made by OpenCascade, .* Manifold made the same, and agrees to 0\.1 %/);
+    const picture = () => p.evaluate(() => (document.querySelector("#canvas") as HTMLCanvasElement).toDataURL());
+    await p.waitForTimeout(150);
+    const thin = await picture();
+    await p.fill("#sizes input[type=number]", "8");
+    assert.equal(await verdict(), "sound");
+    await p.waitForTimeout(150);
+    assert.notEqual(await picture(), thin);
+    await p.locator("#parts button", { hasText: "bracket" }).click();
+    assert.match(await p.textContent("#part"), /bolt hole left.*6\.6 mm across/);
+    await p.fill("#source", text("shelf-bracket").replace("front: 4 mm", "front: 40 mm"));
+    assert.equal(await verdict(), "not sound");
+    assert.match(await p.textContent("#problems"), /comes to where one of these sides is not whole/);
+  });
+  await t.test("a page that was made small says so when something round is written in it", async () => {
+    await open("bookshelf");
+    await p.fill("#source", "model Peg\n  part peg: a cylinder, 10 mm across, 50 mm high, standing\n");
+    assert.equal(await verdict(), "cannot be made here");
+    assert.match(await p.textContent("#problems"), /made without the engine for round shapes.*make a new page from it with "view"/);
+    await p.fill("#source", text("bookshelf"));
+    assert.equal(await verdict(), "sound");
   });
   await t.test("whose left is told", async () => {
     await open("armchair");

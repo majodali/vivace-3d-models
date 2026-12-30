@@ -4,18 +4,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { check } from "../src/check.ts";
+import { opencascade } from "../src/engines/opencascade.ts";
 import { read } from "../src/read.ts";
 import { readSentence } from "../src/sentence.ts";
 
 const doc = readFileSync(new URL("../docs/reference.md", import.meta.url), "utf8");
 
-test("the file it shows says only what is so", () => {
+test("the file it shows says only what is so", async () => {
   const source = /```\n(# A remark[\s\S]*?)```/.exec(doc)![1]!;
   const { models, problems } = read(source);
   assert.deepEqual(problems, []);
-  assert.deepEqual(models.map((m) => m.name), ["Rack", "Low rack", "Tin"]);
+  assert.deepEqual(models.map((m) => m.name), ["Rack", "Low rack", "Tin", "Hook"]);
+  const full = await opencascade();
   for (const m of models) {
-    const r = check(models, m.name);
+    const r = check(models, m.name, [], { full });
     assert.equal(r.verdict, "sound", r.problems.map((p) => p.text).join());
     for (const c of [...r.mustHold, ...r.expected, ...r.refused]) assert.ok(c.holds, `${c.text}: ${c.found}`);
   }
@@ -26,7 +28,7 @@ test("each sentence it shows is read", () => {
   const said = [...table.matchAll(/`([^`\n]*)`/g)].map((m) => m[1]!).filter((t) => /\S (is|are|touches|overlap|float)\b/.test(t));
   assert.ok(said.length >= 15);
   for (const text of said) {
-    const r = readSentence(text, { part: (n) => (["A", "B"].includes(n) ? n : undefined), size: (n) => n === "gap", round: () => true });
+    const r = readSentence(text, { part: (n) => (["A", "B"].includes(n) ? n : undefined), size: (n) => n === "gap", kind: () => (/'s (axis|side) /.test(text) || /'s axis$/.test(text) ? "cylinder" : "ball"), along: () => "y" });
     assert.ok("sentence" in r, `${text}: ${"problem" in r ? r.problem : ""}`);
   }
 });

@@ -1,15 +1,31 @@
 // Exact geometry, with no engine and no rounding: boxes that face the space's directions,
-// what is left of them when others are cut away, and balls. What touches what, what
-// overlaps, and how far apart things are. Anything turned is for an engine.
+// what is made of them by adding, cutting and keeping within, and whole balls. What touches
+// what, what overlaps, and how far apart things are. Anything turned or curved is for an engine.
 
 import { Fraction } from "./fraction.ts";
-import type { Axis } from "./sentence.ts";
+import type { Axis, Kind } from "./sentence.ts";
 
 export const axes: Axis[] = ["x", "y", "z"];
 /** From and to, along x, y and z. */
 export type Box = Record<Axis, [Fraction, Fraction]>;
-/** A box or a ball, and the boxes cut from it. A ball is held as the box round it, and is not cut. */
-export interface Solid { box: Box; ball: boolean; cuts: Box[] }
+/** A whole shape, with nothing done to it. A ball is held as the box round it. So is a cylinder, with which way its axis runs. */
+export interface Form { kind: Kind; box: Box; along?: Axis }
+/** One thing done to make a solid. A rounding is of an edge along a direction, held as a box with no width in the other two. */
+export type Step = { do: "start" | "add" | "keep" | "cut"; form: Form } | { do: "round"; along: Axis; edge: Box; by: Fraction };
+/** What is made by some steps, in their order. `box` is that of the shape it starts with. */
+export interface Solid {
+  box: Box; steps: Step[];
+  /** It is a ball, and nothing else is done to it. */
+  ball: boolean;
+  /** Only a full engine can make it. What is here asks for its pieces, and it has none. */
+  curved: boolean;
+}
+export function solidOf(steps: Step[]): Solid {
+  const [first] = steps as [Extract<Step, { form: Form }>];
+  const ball = steps.length === 1 && first.form.kind === "ball";
+  return { box: first.form.box, steps, ball, curved: !ball && steps.some((s) => s.do === "round" || s.form.kind !== "box") };
+}
+export const wholeBox = (box: Box): Solid => solidOf([{ do: "start", form: { kind: "box", box } }]);
 
 export const lesser = (a: Fraction, b: Fraction): Fraction => (a.compare(b) <= 0 ? a : b);
 export const greater = (a: Fraction, b: Fraction): Fraction => (a.compare(b) >= 0 ? a : b);
@@ -46,13 +62,22 @@ const known = new WeakMap<Solid, Box[]>();
 /** The solid as boxes that share nothing. For a ball, the box round it. */
 export function pieces(s: Solid): Box[] {
   let ps = known.get(s);
-  if (!ps) known.set(s, (ps = s.cuts.reduce((bs, c) => bs.flatMap((b) => without(b, c)), [s.box])));
+  if (ps) return ps;
+  if (s.curved) throw new Error("A curved solid has no boxes that it is made of.");
+  ps = [s.box];
+  for (const step of s.steps.slice(1)) {
+    const { box } = (step as Extract<Step, { form: Form }>).form;
+    if (step.do === "cut") ps = ps.flatMap((b) => without(b, box));
+    else if (step.do === "keep") ps = ps.flatMap((b) => common(b, box) ?? []);
+    else ps = [...ps, ...ps.reduce((more, b) => more.flatMap((m) => without(m, b)), [box])];
+  }
+  known.set(s, ps);
   return ps;
 }
 
 /** It goes along with its pieces, so that how deep something is in it does not depend on how it would be cut up there. */
 export function placed(s: Solid, move: (b: Box) => Box): Solid {
-  const to: Solid = { box: move(s.box), ball: s.ball, cuts: s.cuts.map(move) };
+  const to = solidOf(s.steps.map((step): Step => (step.do === "round" ? { ...step, edge: move(step.edge) } : { ...step, form: { ...step.form, box: move(step.form.box) } })));
   known.set(to, pieces(s).map(move));
   return to;
 }
@@ -60,6 +85,22 @@ export function placed(s: Solid, move: (b: Box) => Box): Solid {
 export function volume(s: Solid): Fraction {
   if (s.ball) return square(radius(s)).mul(radius(s)).mul(Fraction.pi).mul(new Fraction(4n, 3n));
   return pieces(s).map((b) => longs(b).reduce((a, l) => a.mul(l))).reduce((a, v) => a.add(v), Fraction.zero);
+}
+
+/** How much of it can be painted, the inside of what is cut away as well. */
+export function surface(s: Solid): Fraction {
+  if (s.ball) return square(longs(s.box)[0]!).mul(Fraction.pi);
+  const all = pieces(s);
+  const area = (b: Box, x: Axis) => axes.filter((o) => o !== x).reduce((a, o) => a.mul(b[o][1].sub(b[o][0])), Fraction.one);
+  // of each two faces that look opposite ways, one is counted here
+  const outside = all.flatMap((b) => axes.map((x) => area(b, x))).reduce((a, v) => a.add(v), Fraction.zero);
+  // where two pieces meet there is no outside, on either
+  const inside = all.flatMap((p, i) => all.slice(i + 1).flatMap((q) => axes.map((x) => {
+    if (p[x][1].compare(q[x][0]) !== 0 && q[x][1].compare(p[x][0]) !== 0) return Fraction.zero;
+    const shared = each((o) => [greater(p[o][0], q[o][0]), lesser(p[o][1], q[o][1])]);
+    return axes.some((o) => o !== x && shared[o][1].compare(shared[o][0]) <= 0) ? Fraction.zero : area(shared, x);
+  }))).reduce((a, v) => a.add(v), Fraction.zero);
+  return outside.sub(inside).mul(Fraction.of(2));
 }
 
 /** How far apart two things are: the root of `square`, less `less`. Held so, since a root is seldom exact. */

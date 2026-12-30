@@ -28,7 +28,7 @@ part lid: a box, wall thickness high
 | [by-hand/](by-hand/) | The same models built by hand, to check every number in them |
 | [trials/](trials/) | Trials with readers |
 
-The prototype reads three of the examples so far: the bookshelf, the armchair and the keepsake
+The prototype reads four of the examples so far: the bookshelf, the armchair, the shelf bracket and the keepsake
 box, which the part above is from.
 
 ## Build
@@ -55,4 +55,5 @@ the model is worked out again.
 
 ## Licence
 
-[CC0 1.0](LICENSE). The packages it uses have their own.
+[CC0 1.0](LICENSE). The packages it uses have their own. Two of them go into a page that `view` writes of something round, along
+with their licences: OpenCascade (LGPL 2.1) and Manifold (Apache 2.0).

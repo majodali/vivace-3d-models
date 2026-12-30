@@ -67,7 +67,7 @@ turns it.
 | Shape | Places |
 |---|---|
 | box | top, bottom, left, right, front, back; an edge by its two sides, "the top back edge"; a corner by its three; the middle |
-| cylinder, cone | its axis, its side, its two ends, the middle |
+| cylinder, cone | its axis, its side, its two ends, the middle; top, left and so on are the outermost there is in that direction |
 | ball | its surface, its middle |
 | line | its start and end, its middle |
 | made from others | the places of the shapes it was made from, by their names; the edge "where A meets B" |
@@ -241,5 +241,8 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    | `at most 2.4 m long` | Its longest side, whichever way that lies | From left to right |
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
-7. **Roots** (G17). How a model names the objects that others must be connected to, and
+7. **How two roundings meet at a corner.** Two edges of a box that end at one corner, both rounded. The two arcs can run into each other in a crease, as a
+   router leaves it, or be blended as a ball that rolls along all of it would. And where a rounded edge runs into a hole or ends at something round, it
+   can stop, go on or go round. Until this is settled the prototype refuses them all.
+8. **Roots** (G17). How a model names the objects that others must be connected to, and
    which parts belong to which. Until then there is one structure, the largest.

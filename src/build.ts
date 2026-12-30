@@ -3,18 +3,26 @@
 
 import type { Fraction } from "./fraction.ts";
 import { meant, type Problem, told } from "./outline.ts";
-import { type Change, type Definition, type Dimension, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, wholeNumber } from "./read.ts";
-import { listed, type Names, readSentence, type Sentence, spokenOf, type Term } from "./sentence.ts";
+import { type Allowance, type Change, type Definition, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, type Way, wholeNumber } from "./read.ts";
+import { type Axis, type Kind as ShapeKind, listed, type Names, type Place, readSentence, type Sentence, spokenOf, type Term } from "./sentence.ts";
 import { type Amount, isA, type Kind, readAmount, say } from "./units.ts";
 
 export interface Size extends SizeLine { changed: boolean }
-export interface Shape { name: string; at: number; ball: boolean; dimensions: { by: Term; which: Dimension["which"] }[] }
-export interface Part extends Shape { madeOf?: Material; cuts: Shape[]; joint?: Joint }
+export interface Shape { name: string; at: number; kind: ShapeKind; along?: Axis; endless?: boolean; dimensions: { by: Term; which: Way }[]; allowance?: Allowance }
+export type Step = { do: "start" | "add" | "keep" | "cut"; shape: Shape } | { do: "round"; a: Place; b: Place; by: Term; at: number };
+export interface Part {
+  name: string; at: number;
+  /** It is one shape, which has its name, and what is done to that. Otherwise each shape has a name of its own. */
+  plain: boolean;
+  steps: Step[]; madeOf?: Material; joint?: Joint;
+}
+export const shapesOf = (p: Part): Shape[] => p.steps.flatMap((s) => (s.do === "round" ? [] : [s.shape]));
+/** What in it only a full engine can make. */
+export const curved = (p: Part): Step | undefined => p.steps.find((s) => s.do === "round" || s.shape.kind === "cylinder" || (s.shape.kind === "ball" && p.steps.length > 1));
 export interface Joint { to: string; at: number; hinge?: Hinge }
-/** With a hinge at one angle, or with no angle, at every one that it can have. */
 /** One hinge at an angle, or every angle of all those that are named. */
 export interface Pose { called: string[]; angle?: Fraction }
-export interface Rule { sentence: Sentence; text: string; at: number; because?: string; pose?: Pose }
+export interface Rule { sentence: Sentence; text: string; at: number; because?: string; pose?: Pose; /** At every allowance. */ allowance?: true }
 export interface Overall { wide: Term; deep: Term; high: Term; text: string; at: number; pose?: Pose }
 
 export interface Model {
@@ -55,12 +63,13 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   const size = (n: string): Size | undefined => sizes.find((s) => s.name === n);
   const count = (n: string): Amount | undefined => size(n)?.given;
 
-  /** The numbers that the patterns around a line are at: "n" is 3. */
-  type Slots = Record<string, number>;
+  /** What the patterns around a line are at: "n" is 3, or "side" is "left". */
+  type Slots = Record<string, number | string>;
   /** What a pattern goes through; a sentence or part without one is taken once. */
   function each(p: Pattern | undefined, outer: Slots = {}): Slots[] {
     if (!p) return [outer];
     if (p.slot in outer) return wrong(`"${p.slot}" already goes through the parts here. Use another letter.`, p.at), [];
+    if (p.words) return p.words.map((word) => ({ ...outer, [p.slot]: word }));
     const [from, to] = [p.from, p.to].map((t) => wholeNumber(t, valueIn(outer))) as [number | string, number | string];
     for (const x of [from, to]) if (typeof x === "string") wrong(size(p.to) && !size(p.to)!.given ? `"${p.to}" is worked out, and a pattern needs a count that is given.` : x, p.at);
     if (typeof from === "string" || typeof to === "string") return [];
@@ -68,11 +77,13 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     return Array.from({ length: Math.max(0, to - from + 1) }, (_, k) => ({ ...outer, [p.slot]: from + k }));
   }
   function valueIn(slots: Slots): (name: string) => Amount | undefined {
-    return (name) => (name in slots ? readAmount([String(slots[name])]) : count(name));
+    return (name) => (typeof slots[name] === "number" ? readAmount([String(slots[name])]) : count(name));
   }
   /** "shelf {n - 1}" with n at 3 is "shelf 2". */
   function filled(text: string, slots: Slots, at: number): string {
     return text.replace(/\{([^}]*)\}/g, (all, inside: string) => {
+      const word = slots[inside.trim()];
+      if (typeof word === "string") return word;
       const v = wholeNumber(inside, valueIn(slots));
       if (typeof v === "number") return String(v);
       wrong(`In "${all}", ${v}`, at);
@@ -83,48 +94,67 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   const parts: Part[] = [];
   const none = new Map<string, string>(); // a pattern that makes nothing, which is fine until one of them is needed
   const unmade: string[] = []; // parts that could not be made, for a reason already told
-  const lastOf = new Map<string, string>(); // "shelf" is a pattern, and its last is "shelf 5"
+  const madeBy = new Map<string, string[]>(); // "shelf" is a pattern, and makes "shelf 1" to "shelf 5"
   const raw: { said: Said; its: string; slots: Slots }[] = [];
-  const shapes = (): Shape[] => parts.flatMap((p) => [p, ...p.cuts]);
+  const edges: { edge: string; by: string; at: number; part: Part; place: number }[] = [];
+  const shapes = (): Shape[] => parts.flatMap(shapesOf);
+  /** Each has a name, and a part that is one shape has that of the shape. */
+  const named = (): { name: string; at: number }[] => [...parts.filter((p) => !p.plain), ...shapes()];
+  const does = (n: string) => parts.flatMap((p) => p.steps).find((s) => s.do !== "round" && s.shape.name === n)?.do;
   const names: Names = {
-    part: (n) => (shapes().some((p) => p.name === n) ? n : n.startsWith("last ") ? lastOf.get(n.slice(5)) : undefined),
+    part: (n) => (named().some((p) => p.name === n) ? n : n.startsWith("last ") ? madeBy.get(n.slice(5))?.at(-1) : undefined),
     size: (n) => size(n) !== undefined,
-    round: (n) => shapes().some((p) => p.name === n && p.ball),
-    hollow: (n) => parts.some((p) => p.cuts.some((c) => c.name === n)),
-    all: { get parts() { return shapes().map((p) => p.name); }, sizes: sizes.map((s) => s.name) },
+    kind: (n) => shapes().find((p) => p.name === n)?.kind ?? "made",
+    along: (n) => shapes().find((p) => p.name === n)?.along,
+    endless: (n) => !!shapes().find((p) => p.name === n)?.endless,
+    madeFrom: (n) => parts.filter((p) => p.name === n).flatMap(shapesOf).map((s) => s.name),
+    hollow: (n) => does(n) === "cut",
+    all: { get parts() { return named().map((p) => p.name); }, sizes: sizes.map((s) => s.name) },
   };
-  /** What a line makes, once for each number of its pattern. */
-  function make(l: ShapeLine, outer: Slots, use: (made: Shape, slots: Slots) => void): void {
+  /** What a line makes, once for each number or word of its pattern. */
+  function make(l: { name: string; at: number; pattern?: Pattern }, what: "part" | "cut" | "shape", outer: Slots, use: (name: string, slots: Slots) => void): void {
     const before = problems.length;
     const through = each(l.pattern, outer);
     const bare = l.name.replace(/\s*\{[^}]*\}/, "");
     if (problems.length > before) unmade.push(bare);
-    else if (!through.length) none.set(bare, `from ${wholeNumber(l.pattern!.from, valueIn(outer))} to ${wholeNumber(l.pattern!.to, valueIn(outer))}`);
+    else if (!through.length && l.pattern && !l.pattern.words) none.set(bare, `from ${wholeNumber(l.pattern.from, valueIn(outer))} to ${wholeNumber(l.pattern.to, valueIn(outer))}`);
     for (const slots of through) {
       const made = filled(l.name, slots, l.at);
-      const same = shapes().find((x) => x.name === made);
-      if (same) { unmade.push(made); wrong(same.at === l.at ? `Every ${use === part ? "part" : "cut"} this makes is called "${made}". Put the number in its name, as in "${l.name} {${Object.keys(slots).at(-1)}}".` : `There are two parts called "${made}".`, ...new Set([same.at, l.at])); continue; }
-      if (size(made)) wrong(`"${made}" is the name of a size and of a part.`, size(made)!.at, l.at);
-      const dimensions = l.dimensions.flatMap(({ by, which }) => {
-        const t = length(filled(by, slots, l.at), l.at);
-        return t ? [{ by: t, which }] : [];
-      });
-      use({ name: made, at: l.at, ball: l.ball, dimensions }, slots);
-      if (l.pattern) lastOf.set(bare, made);
-      for (const said of l.relations) raw.push({ said, its: made, slots });
+      const same = named().find((x) => x.name === made);
+      if (same) { unmade.push(made); wrong(same.at === l.at ? `Every ${what} this makes is called "${made}". Put the ${typeof Object.values(slots).at(-1) === "string" ? "word" : "number"} in its name, as in "${l.name} {${Object.keys(slots).at(-1)}}".` : `There are two ${what === "part" ? "parts" : "shapes"} called "${made}".`, ...new Set([same.at, l.at])); continue; }
+      if (size(made)) wrong(`"${made}" is the name of a size and of a ${what === "part" ? "part" : "shape"}.`, size(made)!.at, l.at);
+      use(made, slots);
+      if (l.pattern) madeBy.set(bare, [...(madeBy.get(bare) ?? []), made]);
     }
   }
-  let now: (typeof root.parts)[number];
-  function part(made: Shape, slots: Slots): void {
-    const madeOf = now.madeOf ?? root.madeOf;
-    const p: Part = { ...made, cuts: [], ...(madeOf ? { madeOf } : {}) };
+  function shaped(l: ShapeLine, name: string, slots: Slots): Shape {
+    const dimensions = l.dimensions.flatMap(({ by, which }) => {
+      const t = length(filled(by, slots, l.at), l.at);
+      return t ? [{ by: t, which }] : [];
+    });
+    for (const said of l.relations) raw.push({ said, its: name, slots });
+    const { kind, along, endless, allowance } = l;
+    return { name, at: l.at, kind, dimensions, ...(along ? { along } : {}), ...(endless ? { endless } : {}), ...(allowance ? { allowance } : {}) };
+  }
+  function part(l: (typeof root.parts)[number], name: string, slots: Slots): void {
+    const madeOf = l.madeOf ?? root.madeOf;
+    const p: Part = { name, at: l.at, plain: l.plain, steps: [], ...(madeOf ? { madeOf } : {}) };
     parts.push(p);
-    for (const c of now.cuts) make(c, slots, (cut) => p.cuts.push(cut));
-    if (now.joints.length > 1) wrong(`${p.name} is fixed or hinged more than once. What it moves with is said once.`, ...now.joints.map((j) => j.at));
-    const j = now.joints[0];
+    for (const [i, s] of l.steps.entries()) {
+      if (s.do === "round") for (const at of each(s.pattern, slots)) {
+        const place = p.steps.length; // the edge is read when all the names are there
+        p.steps.push({ do: "round" } as Step);
+        edges.push({ edge: filled(s.edge, at, s.at), by: filled(s.by, at, s.at), at: s.at, part: p, place });
+      } else if (l.plain && !i) p.steps.push({ do: s.do, shape: shaped(s.shape, name, slots) });
+      else make(s.shape, s.do === "cut" ? "cut" : "shape", slots, (n, at) => p.steps.push({ do: s.do, shape: shaped(s.shape, n, at) }));
+    }
+    for (const said of l.relations) raw.push({ said, its: name, slots });
+    if (l.joints.length > 1) wrong(`${p.name} is fixed or hinged more than once. What it moves with is said once.`, ...l.joints.map((j) => j.at));
+    const j = l.joints[0];
     if (j) p.joint = { to: filled(j.to, slots, j.at), at: j.at, ...(j.hinge ? { hinge: { ...j.hinge, of: j.hinge.of === "its" ? p.name : filled(j.hinge.of, slots, j.at), called: filled(j.hinge.called, slots, j.at) } } : {}) };
   }
-  for (const p of root.parts) (now = p), make(p, {}, part);
+  for (const p of root.parts) make(p, "part", {}, (name, slots) => part(p, name, slots));
+  for (const e of edges) rounding(e);
   if (!parts.length && !problems.length) wrong(`${root.name} has no parts.`, root.at);
 
   function length(text: string, at: number): Term | undefined {
@@ -132,8 +162,28 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     const kind = amount?.kind ?? size(text)?.given?.kind ?? (size(text) ? "length" : undefined);
     if (!kind) return void wrong(/^-?\d/.test(text) ? `"${text}" is not an amount with a unit this version knows.` : `There is no size called "${text}".${meant(text, sizes.map((s) => s.name))}`, at);
     if (kind !== "length") return void (amount ? wrong(`"${text}" needs a unit. A number without one is a count.`, at) : wrong(noUnit(text), size(text)!.at, at));
-    if (amount && amount.value.sign() <= 0) return void wrong(`A box has to be more than nothing wide, deep and high.`, at);
+    if (amount && amount.value.sign() <= 0) return void wrong(`A length here has to be more than nothing.`, at);
     return amount ? { is: "number", amount } : { is: "size", name: text };
+  }
+
+  /** "the edge where the foot's top meets the upright's front", or "the lid's top front edge" */
+  function rounding({ edge, by, at, part: p, place: now }: (typeof edges)[number]): void {
+    const r = length(by, at);
+    const short = /^(.*(?:'s|(?<=s)')|its) (\w+) (\w+) edge$/.exec(edge.replace(/’/g, "'"));
+    const text = short ? `${short[1]} ${short[2]} meets ${short[1]} ${short[3]}` : /^the edge where (.+)$/.exec(edge)?.[1];
+    if (!text) return wrong(`"${edge}" does not say which edge. It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge", one at a time.`, at);
+    const got = readSentence(text, p.plain ? { ...names, its: p.name } : names);
+    if ("problem" in got) return wrong(got.problem, at);
+    const s = got.sentence;
+    if (s.form !== "meets") return wrong(`"${edge}" does not say which edge. It is written "the edge where the foot's top meets the upright's front".`, at);
+    for (const place of [s.a, s.b]) {
+      const made = p.steps.findIndex((x) => x.do !== "round" && x.shape.name === place.of);
+      const step = p.steps[made];
+      if (!step || step.do === "round") return wrong(`${place.of} is not one of the shapes that ${p.name} is made from.`, at);
+      if (made > now) return wrong(`${place.of} comes after this, and steps are taken in the order written.`, at, step.shape.at);
+      if (step.shape.kind !== "box") return wrong(`This version rounds a straight edge, where two flat sides meet, and ${place.of} is a ${step.shape.kind}.`, at);
+    }
+    if (r) p.steps[now] = { do: "round", a: s.a, b: s.b, by: r, at };
   }
 
   function noUnit(name: string): string {
@@ -142,14 +192,12 @@ export function build(models: Definition[], name: string, changes: Change[] = []
 
   function rules(said: Said, use: "relation" | "check", its?: string, outer: Slots = {}): Rule[] {
     let failed = false; // a pattern that cannot be read is told of once
-    return each(said.pattern, outer).flatMap((slots) => {
-      if (failed) return [];
-      const whole = filled(said.text, slots, said.at);
-      if (whole.includes("?")) return [];
-      const { text, pose, no } = posed(whole);
+    return each(said.pattern, outer).flatMap((slots) => everyOne(filled(said.text, slots, said.at), said.at)).flatMap((whole) => {
+      if (failed || whole.includes("?")) return [];
+      const { text, pose, allowance, no } = posed(whole);
       if (no !== undefined) return (failed = true), wrong(no, said.at), [];
       const got = readSentence(text, its ? { ...names, its } : names);
-      const why = "problem" in got ? got.problem : misuse(got.sentence, use, pose);
+      const why = "problem" in got ? got.problem : misuse(got.sentence, use, pose, allowance);
       if (why !== undefined || "problem" in got) {
         failed = true;
         const known = unmade.some((u) => new RegExp(`\\b${u}\\b`).test(text)) && /there is no part/.test(why ?? "");
@@ -158,12 +206,24 @@ export function build(models: Definition[], name: string, changes: Change[] = []
         else if (!known) wrong(why!, said.at);
         return [];
       }
-      return [{ sentence: got.sentence, text: tidy(whole, its), at: said.at, ...(pose ? { pose } : {}), ...(said.because ? { because: said.because } : {}) }];
+      return [{ sentence: got.sentence, text: tidy(whole, its), at: said.at, ...(pose ? { pose } : {}), ...(allowance ? { allowance } : {}), ...(said.because ? { because: said.because } : {}) }];
     });
   }
 
+  /** "each bolt hole's side ..." is said of each that the pattern makes. */
+  function everyOne(text: string, at: number): string[] {
+    const said = text.match(/\beach /g)?.length ?? 0;
+    if (!said) return [text];
+    if (said > 1) return wrong(`This version reads "each" once in a sentence.`, at), [];
+    const after = text.slice(text.search(/\beach /) + 5).replace(/’/g, "'");
+    const known = [...new Set([...madeBy.keys(), ...none.keys(), ...unmade])].sort((a, b) => b.length - a.length);
+    const bare = known.find((n) => after.startsWith(n) && !/^[\p{L}\p{N}-]/u.test(after.slice(n.length)));
+    if (bare === undefined) return wrong(`"each" goes with the name that a pattern gives, as in "each shelf" where it makes "shelf {n}".${known.length ? ` Here there ${known.length > 1 ? "are" : "is"} ${listed(known.map((n) => `"${n}"`))}.` : ""}`, at), [];
+    return (madeBy.get(bare) ?? []).map((n) => text.replace(new RegExp(`\\beach ${bare}`), n));
+  }
+
   /** Takes "at lid angle 90°" or "at every lid angle" off the start or the end of a sentence. After "every" there can be several. */
-  function posed(text: string): { text: string; pose?: Pose; no?: string } {
+  function posed(text: string): { text: string; pose?: Pose; allowance?: true; no?: string } {
     const hinges = parts.flatMap((p) => p.joint?.hinge ?? []);
     const has = (n: string) => hinges.some((h) => h.called === n);
     const list = (t: string) => t.split(/,? and |, /);
@@ -180,6 +240,10 @@ export function build(models: Definition[], name: string, changes: Change[] = []
       [rest, every, what] = [after[1]!, after[2] ?? "", after[3]!];
     }
     const no = (no: string) => ({ text, no });
+    if (/\ballowances?\b/.test(what) && !list(what).every(has)) {
+      if (!every || what !== "allowance") return no(list(what).length > 1 ? `This version tests allowances with every hinge at 0°, and one kind of "every" at a time.` : `This is written "at every allowance".`);
+      return shapes().some((s) => s.allowance) ? { text: rest, allowance: true } : no(`"at every allowance" needs one, and nothing here has a line such as "allowance: 0 to +0.2 mm across".`);
+    }
     if (!hinges.length) return no(`"at ${every}${what}" needs a hinge whose angle is called that, and nothing here is hinged.`);
     const names = list(what);
     const angled = names.map((n) => /^(.+?) (\S+(?:°| degrees))$/.exec(n));
@@ -202,23 +266,29 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   }
 
   /** What is a sentence and still makes no sense where it stands. */
-  function misuse(s: Sentence, use: "relation" | "check", pose?: Pose): string | undefined {
+  function misuse(s: Sentence, use: "relation" | "check", pose?: Pose, allowance?: true): string | undefined {
+    if (s.form === "meets") return `Where two sides meet is said of an edge, as in "round the edge where A's top meets B's front: 4 mm".`;
+    if (allowance && use === "relation") return `Relations say where things are at the sizes as written. Put this under "must hold:" to have it tested at every allowance.`;
+    if (allowance && s.form !== "inset" && s.form !== "apart" && s.form !== "beyond")
+      return `At every allowance, this version tests how far places are apart in a direction, as in "A's top is at least 5 mm above B's top" and "A's side is at least 5 mm inside B's left".`;
     if (pose && use === "relation") return `Relations say where things are with every hinge at 0°. Put this under "must hold:" to have it tested at an angle.`;
     if (pose && s.form !== "no overlap" && s.form !== "away" && !(s.form === "compare" && [s.a, s.b].some((t) => t.is === "overall")))
       return `At an angle, this version tests "no parts overlap", "A is at least 5 mm from B", and the overall size. Sides turn with their parts, so to compare them needs more.`;
     const kindOf = (t: Term): Kind =>
-      t.is === "mass" || t.is === "volume" ? t.is : t.is === "overall" ? "length" : t.is === "number" ? t.amount.kind : (size(t.name)?.given?.kind ?? "length");
+      t.is === "mass" || t.is === "volume" ? t.is : t.is === "surface" ? "area" : t.is === "overall" ? "length" : t.is === "number" ? t.amount.kind : (size(t.name)?.given?.kind ?? "length");
     const open = (how: string) => `A relation settles something, and "${how}" leaves it open. Put this under "must hold:" to have it tested.`;
     if (use === "relation" && "how" in s && s.how !== "is") return open(s.how.slice(3));
     if (use === "relation" && s.form === "beyond") return open(s.direction);
     if (use === "relation" && s.form === "away") return `This version does not work out a place from a distance with no direction.`;
     if (use === "relation" && s.form === "long") return `How ${s.which === "long" ? "big" : s.which} a part is, is said on its own line, as in "part lid: a box, 9 mm high".`;
+    const some = use === "check" && s.form === "away" ? [s.a, s.b].find((n) => !names.hollow!(n) && !parts.some((p) => p.name === n)) : undefined;
+    if (some) return `This version measures how far parts are apart, and ${some} is one of the shapes that ${parts.find((p) => shapesOf(p).some((x) => x.name === some))!.name} is made from. Say it of that.`;
     if (use === "check" && s.form === "away" && [s.a, s.b].some((n) => names.hollow!(n))) return `This version measures how far parts are apart, and ${[s.a, s.b].find((n) => names.hollow!(n))} is cut away.`;
     if (use === "relation" && s.form === "no float") return `"no parts float" does not say where anything is. Put it under "must hold:" to have it tested.`;
     if (s.form === "compare") {
       const [a, b] = [kindOf(s.a), kindOf(s.b)];
       if (a !== b) return `This compares ${isA[a]} with ${isA[b]}.${[a, b].includes("count") ? " A number without a unit is a count." : ""}`;
-      const measured = [s.a, s.b].find((t) => t.is === "mass" || t.is === "volume" || t.is === "overall");
+      const measured = [s.a, s.b].find((t) => t.is === "mass" || t.is === "volume" || t.is === "surface" || t.is === "overall");
       if (use === "relation" && measured) return `This version does not work a size out from ${measured.is === "overall" ? "how big the whole is" : isA[kindOf(measured)]}.`;
       if (use === "relation" && a === "count") return `A count is given under "sizes:", not by a relation.`;
     }
@@ -234,7 +304,8 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   ];
   const mustHold = chain.flatMap((d) => d.mustHold).flatMap((r) => rules(r, "check"));
   const expect = own.expect.flatMap((r): (Rule | Overall)[] => {
-    const { text, pose, no } = /overall:/.test(r.text) ? posed(r.text) : { text: r.text };
+    const { text, pose, allowance, no } = /overall:/.test(r.text) ? posed(r.text) : { text: r.text };
+    if (allowance) return wrong(`This version tells the overall size at the sizes as written, and not at every allowance.`, r.at), [];
     if (no) return wrong(no, r.at), [];
     const o = /^overall:\s*(.+) wide, (.+) deep, (.+) high$/.exec(text);
     if (!o) return /^overall:/.test(text) ? (wrong(`The overall size is written "overall: 800 mm wide, 286 mm deep, 1800 mm high".`, r.at), []) : rules(r, "check");
@@ -245,7 +316,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
   joints();
   const mayFloat = root.mayFloat.flatMap(({ name, at }) => {
     const pattern = /^each (.+)$/.exec(name);
-    const found = pattern ? parts.filter((p) => new RegExp(`^${pattern[1]} \\d+$`).test(p.name)).map((p) => p.name) : parts.filter((p) => p.name === names.part(name)).map((p) => p.name);
+    const found = pattern ? parts.filter((p) => madeBy.get(pattern[1]!)?.includes(p.name) || new RegExp(`^${pattern[1]} \\d+$`).test(p.name)).map((p) => p.name) : parts.filter((p) => p.name === names.part(name)).map((p) => p.name);
     if (!found.length && !none.has(pattern?.[1] ?? "") && !problems.length) wrong(`There is no part called "${pattern?.[1] ?? name}".${meant(pattern?.[1] ?? name, parts.map((p) => p.name))}`, at);
     return found;
   });
@@ -257,8 +328,12 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     for (const p of parts) {
       if (!p.joint) continue;
       for (const n of new Set([p.joint.to, ...(p.joint.hinge ? [p.joint.hinge.of] : [])]))
-        if (!parts.some((x) => x.name === n) && !unmade.includes(n)) return wrong(`There is no part called "${n}".${meant(n, parts.map((x) => x.name))}`, p.joint.at);
+        if (!(n === p.joint.to ? parts : named()).some((x) => x.name === n) && !unmade.includes(n)) return wrong(`There is no part called "${n}".${meant(n, parts.map((x) => x.name))}`, p.joint.at);
       const h = p.joint.hinge;
+      if (h && !p.plain) return wrong(`${p.name} is made from several shapes, and this version turns only a part that is one shape by its own line.`, p.joint.at);
+      if (h && parts.some((x) => x.name === h.of && !x.plain)) return wrong(`${h.of} is made from several shapes. Say whose ${h.edge.join(" ")} edge it is: ${listed(names.madeFrom!(h.of) ?? [])}.`, p.joint.at);
+      const no = h && parts.find(curved);
+      if (no) return wrong(`This version turns only what is made of boxes, and whole balls, and looks for overlap only with those. ${no.name} is ${no.steps.some((s) => s.do === "round") ? "rounded" : "partly round"}.`, p.joint.at, no.at);
       if (h && (size(h.called) || called.has(h.called))) return wrong(`"${h.called}" is the name of ${size(h.called) ? "a size and of a hinge's angle" : "two hinges' angles"}.`, size(h.called)?.at ?? called.get(h.called)!, p.joint.at);
       if (h) called.set(h.called, p.joint.at);
     }
@@ -269,7 +344,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     };
     const circle = parts.find((p) => p.joint && before(p.joint.to).includes(p.name));
     if (circle) return wrong(`${before(circle.name).join(", ")}: each goes with the next, and the last with the first. One of them has to stay where it is.`, ...before(circle.name).map((n) => to(n)!.at));
-    const owner = (n: string) => parts.find((p) => p.name === n || p.cuts.some((c) => c.name === n))!.name;
+    const owner = (n: string) => parts.find((p) => p.name === n || shapesOf(p).some((c) => c.name === n))!.name;
     for (const r of relations) {
       const of = [...new Set(spokenOf(r.sentence).map(owner))];
       const moves = of.find((n) => before(n).some((b) => to(b)?.hinge));

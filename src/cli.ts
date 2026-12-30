@@ -6,7 +6,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { check } from "./check.ts";
+import { check, wanted } from "./check.ts";
+import type { Engines } from "./engines/engine.ts";
 import { type Change, read } from "./read.ts";
 import { asSaid, problem, tell } from "./tell.ts";
 import type { Angles } from "./motion.ts";
@@ -71,9 +72,13 @@ if (command === "view") {
   }
   if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.${changes.length ? ` If "${only}" belongs to a change, put the whole change in quotes: --with "height: 900 mm".` : ""}`);
   if ((changes.length || Object.keys(angles).length) && !only) only = models[0]!.name;
-  // what turns is looked at by a second engine as well
-  const second = models.some((m) => m.parts.some((p) => p.joints.some((j) => j.hinge))) ? await (await import("./engines/manifold.ts")).manifold() : undefined;
-  const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes, second));
+  // what turns is looked at by a second engine as well, and so is what only a full one can make
+  const want = wanted(models);
+  const engines: Engines = {
+    ...(want.second ? { second: await (await import("./engines/manifold.ts")).manifold() } : {}),
+    ...(want.full ? { full: await (await import("./engines/opencascade.ts")).opencascade() } : {}),
+  };
+  const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes, engines));
   for (const r of reports) for (const [called, a] of Object.entries(angles)) {
     const h = r.motion?.hinges.find((h) => h.called === called);
     if (r.motion && !h) stop(`${r.name} has no hinge angle called "${called}". It has ${r.motion.hinges.map((h) => h.called).join(", ") || "none"}.`);

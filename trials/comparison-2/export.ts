@@ -30,7 +30,7 @@ export function made(source: string, asked: Record<string, number>): { error: st
       const t = turns?.(part.name);
       return [part.name, {
         add: [solid.ball ? ["ball", ...axes.map((a) => solid.box[a][0].add(solid.box[a][1]).toNumber() / 2), solid.box.x[1].sub(solid.box.x[0]).toNumber()] : box(solid.box)],
-        cut: solid.cuts.map(box),
+        cut: solid.steps.slice(1).flatMap((s) => (s.do === "cut" ? [box(s.form.box)] : [])),
         ...(t ? { matrix: t.m.map((row, i) => [...row, t.t[i]!].map((v) => v.toNumber())) } : {}),
       }];
     })),

@@ -12,16 +12,18 @@ import { own } from "../src/engines/own.ts";
 import { Fraction } from "../src/fraction.ts";
 import type { Turn } from "../src/motion.ts";
 import { read } from "../src/read.ts";
-import { longs, type Box, type Solid } from "../src/solids.ts";
+import { type Box, longs, type Solid, solidOf } from "../src/solids.ts";
 import { asSaid } from "../src/tell.ts";
 
 const near = (a: number, b: number, what: string, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${what}: ${a}, and by hand ${b}`);
 const second = await manifold();
+const boxes = (box: Box, ...cuts: Box[]): Solid => solidOf([{ do: "start", form: { kind: "box", box } }, ...cuts.map((c) => ({ do: "cut" as const, form: { kind: "box" as const, box: c } }))]);
+const aBall = (box: Box): Solid => solidOf([{ do: "start", form: { kind: "ball", box } }]);
 const source = readFileSync(new URL("../examples/keepsake-box.3d", import.meta.url), "utf8");
 const { models } = read(source);
 
 test("the Keepsake box is as its file says, and as built by hand, at every tenth degree", () => {
-  const r = check(models, "Keepsake box", [], second);
+  const r = check(models, "Keepsake box", [], { second });
   assert.ok(asSaid(r));
   assert.deepEqual(r.turned, { looks: 200, second: "Manifold" });
   const solid = (n: string) => r.worked!.parts.find((p) => p.part.name === n)!.solid;
@@ -51,11 +53,11 @@ test("sixty pairs, turned any way: how far apart they are, and whether they over
     const size: V = [pick(20, 80), pick(20, 80), pick(20, 80)];
     const hole: V = [5, 5, 5];
     const inside: V = [size[0] - 10, size[1] - 10, size[2] - 5]; // open at the top
-    const a: Solid = { box: boxOf([0, 0, 0], size), ball: false, cuts: i % 2 ? [boxOf(hole, inside)] : [] };
+    const a: Solid = boxes(boxOf([0, 0, 0], size), ...(i % 2 ? [boxOf(hole, inside)] : []));
     const aByHand = i % 2 ? cut(box([0, 0, 0], size), box(hole, inside)) : box([0, 0, 0], size);
     const round = i % 5 === 0;
     const [at, long]: [V, V] = [[pick(-30, 60), pick(-30, 60), pick(-10, 80)], round ? [14, 14, 14] : [pick(5, 40), pick(5, 40), pick(5, 40)]];
-    const b: Solid = { box: boxOf(at, long), ball: round, cuts: [] };
+    const b: Solid = round ? aBall(boxOf(at, long)) : boxes(boxOf(at, long));
     // about x, and then about z
     const [p, q] = [pick(1, 179), pick(1, 179)];
     const [c, s, d, e] = [p, q].flatMap((x) => [Math.cos((x * Math.PI) / 180), Math.sin((x * Math.PI) / 180)]) as [number, number, number, number];
@@ -77,7 +79,7 @@ test("sixty pairs, turned any way: how far apart they are, and whether they over
 });
 
 test("a second engine that does not agree is told of", () => {
-  const r = check(models, "Keepsake box", [], { ...second, into: () => Infinity });
+  const r = check(models, "Keepsake box", [], { second: { ...second, into: () => Infinity } });
   assert.equal(r.verdict, "not sound");
   assert.match(r.problems[0]!.text, /^At lid angle 1°, the tool's own engine and Manifold do not agree on whether body and lid overlap/);
 });
@@ -93,7 +95,7 @@ test("quarter turns are exact", () => {
 
 test("how deep is the way out, after a quarter turn as at any other angle", () => {
   const f = Fraction.of;
-  const boxOf = (at: V, size: V): Solid => ({ box: { x: [f(at[0]), f(at[0] + size[0])], y: [f(at[1]), f(at[1] + size[1])], z: [f(at[2]), f(at[2] + size[2])] }, ball: false, cuts: [] });
+  const boxOf = (at: V, size: V): Solid => boxes({ x: [f(at[0]), f(at[0] + size[0])], y: [f(at[1]), f(at[1] + size[1])], z: [f(at[2]), f(at[2] + size[2])] });
   const block = boxOf([0, 0, 0], [100, 100, 100]);
   const board = boxOf([20, 20, 90], [4, 40, 60]); // 4 thick, 10 deep in the block
   const about = (degrees: number): Turn => { // about z through the middle of the block
@@ -107,8 +109,8 @@ test("how deep is the way out, after a quarter turn as at any other angle", () =
 test("a quarter turn does not change how deep a thing is in a hollow one", () => {
   const f = Fraction.of;
   const boxOf = (at: V, size: V) => ({ x: [f(at[0]), f(at[0] + size[0])], y: [f(at[1]), f(at[1] + size[1])], z: [f(at[2]), f(at[2] + size[2])] }) as Solid["box"];
-  const hollow: Solid = { box: boxOf([0, 0, 0], [40, 40, 40]), ball: false, cuts: [boxOf([7, 4, 5], [26, 32, 35])] };
-  const things: Solid[] = [{ box: boxOf([-3, -3, 10], [12, 12, 12]), ball: false, cuts: [] }, { box: boxOf([1, 1, 10], [4, 4, 4]), ball: true, cuts: [] }];
+  const hollow: Solid = boxes(boxOf([0, 0, 0], [40, 40, 40]), boxOf([7, 4, 5], [26, 32, 35]));
+  const things: Solid[] = [boxes(boxOf([-3, -3, 10], [12, 12, 12])), aBall(boxOf([1, 1, 10], [4, 4, 4]))];
   const zero = Fraction.zero;
   const quarter: Turn = { m: [[zero, f(-1), zero], [f(1), zero, zero], [zero, zero, f(1)]], t: [f(100), zero, zero] };
   for (const thing of things) {

@@ -1,12 +1,15 @@
 // The page: the text and the sizes on one side, the model on the other. The tool itself
 // runs here, so what is shown is worked out again at every change.
 
-import { check, type Checked, type Report, sayBox, sayOverall } from "../check.ts";
+import { check, type Checked, type Report, sayBox, sayOverall, sayShape, wanted } from "../check.ts";
+import type { Engines } from "../engines/engine.ts";
 import { own } from "../engines/own.ts";
 import { Fraction } from "../fraction.ts";
 import { type Angles, roundTurned } from "../motion.ts";
 import type { Problem } from "../outline.ts";
 import { type Change, type Definition, read } from "../read.ts";
+import { listed, sayPlace, sayTerm } from "../sentence.ts";
+import { percent } from "../tell.ts";
 import { notLookedAt } from "../unasked.ts";
 import { readAmount, say } from "../units.ts";
 import { axes, endOf } from "../work.ts";
@@ -14,6 +17,8 @@ import { type Box, longs, round } from "../solids.ts";
 import { skin } from "./skin.ts";
 import { type From, Space, type V } from "./space.ts";
 
+/** Whether the engines for round things are in this page. */
+declare const FULL: boolean;
 declare global { interface Window { model: { source: string; name: string } } }
 
 const $ = <E extends HTMLElement>(id: string): E => document.getElementById(id) as E;
@@ -37,6 +42,8 @@ let sizesShown = "";
 let hingesShown = "";
 let report: Report | undefined;
 let asWritten: Report | undefined;
+let engines: Engines = {};
+let coming: Promise<void> | undefined;
 
 source.value = window.model.source;
 source.addEventListener("input", () => { changes = []; readText(); });
@@ -64,11 +71,39 @@ function readText(): void {
   } else work();
 }
 
+/** Unpacks the engines that are in the page, which takes about a second, once. */
+async function unpack(): Promise<void> {
+  if (!FULL) return;
+  const wasm = async (id: string): Promise<Uint8Array> => {
+    const packed = Uint8Array.from(atob($(id).textContent!), (c) => c.charCodeAt(0));
+    return new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  };
+  const [{ opencascade }, { manifold }] = await Promise.all([import("../engines/opencascade.ts"), import("../engines/manifold.ts")]);
+  engines = { full: await opencascade(await wasm("full")), second: await manifold(256, await wasm("second")) };
+}
+/** There is something round in the text, and not yet an engine to make it. */
+function waiting(): void {
+  report = undefined;
+  $("not").textContent = "";
+  $("unasked").hidden = true;
+  notTested();
+  if (FULL) {
+    tellVerdict("cannot be read", []);
+    $("verdict").textContent = "getting ready";
+    $("stale").textContent = "The engine for round shapes is being unpacked.";
+    coming ??= unpack().then(() => { readText(); space.look("corner"); }, (e) => { tellVerdict("cannot be read", [{ text: `The engine for round shapes cannot run in this browser: ${e instanceof Error ? e.message : e}`, at: [] }]); $("verdict").textContent = "cannot be made here"; });
+  } else {
+    tellVerdict("cannot be read", [{ text: `This page was made without the engine for round shapes, to be small. Save the text, and make a new page from it with "view".`, at: [] }]);
+    $("verdict").textContent = "cannot be made here";
+  }
+}
+
 function work(): void {
-  report = check(models, name, changes);
+  if (!engines.full && wanted(models).full) return waiting();
+  report = check(models, name, changes, engines);
   // over its ranges a model is tried many times, and as written it is the same until the text changes
   if (!changes.length) asWritten = report;
-  else if (!asWritten) asWritten = check(models, name);
+  else if (!asWritten) asWritten = check(models, name, [], engines);
   tellVerdict(report.verdict, report.problems);
   showSizes();
   const not = report.unasked;
@@ -86,7 +121,7 @@ function work(): void {
   const w = report.worked;
   if (w) {
     const mine = report.model!.left === "its own";
-    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${mine ? "its own" : "as you face it"}. The colours are the viewer's.${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
+    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${mine ? "its own" : "as you face it"}. The colours are the viewer's.${report.made ? ` ${listed(report.made.parts)} ${report.made.parts.length > 1 ? "were" : "was"} made by ${report.made.by}, and a volume is right to about one part in a million.${report.made.second ? ` ${report.made.second.name} made the same, and agrees to ${percent(report.made.second.within)}.` : ""}` : ""}${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
   }
 }
 
@@ -101,7 +136,7 @@ function draw(): void {
   const at = [...new Set(w.parts.map((p) => p.part.at))];
   const { motion } = report!;
   const turns = motion?.turns(angles) ?? (() => undefined);
-  const around = (a: Angles) => roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: motion?.turns(a)(p.part.name) })));
+  const around = (a: Angles) => !motion?.hinges.length ? w.overall : roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: motion.turns(a)(p.part.name) })));
   const now = around(angles);
   // the camera stands back far enough for all that each hinge can do
   const reach = round([w.overall, ...(motion?.hinges ?? []).flatMap((h) => Array.from({ length: 9 }, (_, i) => around({ [h.called]: h.from.add(h.to.sub(h.from).mul(new Fraction(BigInt(i), 8n))) })))]);
@@ -114,7 +149,7 @@ function draw(): void {
       const { from, to } = ends(p.box);
       return {
         name: p.part.name, group: at.indexOf(p.part.at), clash: clashes.flat().includes(p.part.name),
-        skin: p.solid.ball ? { middle: from.map((f, i) => (f + to[i]!) / 2) as V, radius: (to[0] - from[0]) / 2 } : skin(p.solid),
+        skin: p.solid.ball ? { middle: from.map((f, i) => (f + to[i]!) / 2) as V, radius: (to[0] - from[0]) / 2 } : p.solid.curved ? engines.full!.skin(p.solid) : skin(p.solid),
         turn: turn && [...turn.m.flatMap((row, i) => [...row, turn.t[i]!].map((x) => x.toNumber())), 0, 0, 0, 1],
       };
     }),
@@ -246,12 +281,18 @@ function showParts(): void {
   const p = parts.find((p) => p.part.name === space.chosen);
   $("part").hidden = !p;
   if (!p) return;
-  const long = p.part.ball ? `${say(longs(p.box)[0]!, "mm")} across` : sayBox(p.box, "mm");
+  const long = p.part.plain ? sayShape(p.shapes[0]!.shape, p.box) : sayBox(p.box, "mm");
+  const step = (s: (typeof p.part.steps)[number]): string => {
+    if (s.do === "round") return `The edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)} is rounded: ${sayTerm(s.by)}`;
+    const { shape, box } = p.shapes.find((x) => x.shape === s.shape)!;
+    return `${{ start: `It starts with ${shape.name}`, add: `${shape.name} is added`, keep: `It is kept within ${shape.name}`, cut: `${shape.name} is cut from it` }[s.do]}: ${sayShape(shape, box)}`;
+  };
   const first = endOf("left", report!.model!.left) === 0 ? "left" : "right";
   const from = [`${say(p.box.x[0], "mm")} from the ${first}`, `${say(p.box.y[0], "mm")} from the front`, `${say(p.box.z[0], "mm")} up`].join(", ");
   $("part").replaceChildren(
     el("p", {}, `${p.part.name}: ${long}`), el("p", { className: "soft" }, from),
-    ...p.cuts.map((c) => el("p", { className: "soft" }, `${c.shape.name} is cut from it: ${sayBox(c.box, "mm")}`)),
+    ...p.part.steps.slice(p.part.plain ? 1 : 0).map((s) => el("p", { className: "soft" }, step(s))),
+    ...(report!.inPieces ?? []).filter((x) => x.part === p.part.name).map((x) => el("p", {}, `It is in ${x.pieces} separate pieces.`)),
     ...(p.part.madeOf ? [el("p", { className: "soft" }, p.part.madeOf.name)] : []), el("p", { className: "soft" }, "settled by ", ...where(p.from)));
 }
 

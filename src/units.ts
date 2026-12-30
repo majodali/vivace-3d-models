@@ -1,9 +1,9 @@
-// Amounts: a number and what it is a number of. Lengths are held in mm, volumes in mm3,
-// masses in kg, densities in kg/m3, angles in degrees.
+// Amounts: a number and what it is a number of. Lengths are held in mm, areas in mm2,
+// volumes in mm3, masses in kg, densities in kg/m3, angles in degrees.
 
 import { Fraction } from "./fraction.ts";
 
-export type Kind = "length" | "volume" | "mass" | "density" | "angle" | "count";
+export type Kind = "length" | "area" | "volume" | "mass" | "density" | "angle" | "count";
 
 export interface Amount {
   kind: Kind;
@@ -20,6 +20,7 @@ const ten = (power: number): Fraction =>
 const units: Record<string, [Kind, Fraction]> = {
   pm: ["length", ten(-9)], nm: ["length", ten(-6)], "µm": ["length", ten(-3)], mm: ["length", ten(0)],
   cm: ["length", ten(1)], m: ["length", ten(3)], km: ["length", ten(6)],
+  mm2: ["area", ten(0)], cm2: ["area", ten(2)], m2: ["area", ten(6)],
   mm3: ["volume", ten(0)], cm3: ["volume", ten(3)], m3: ["volume", ten(9)],
   mg: ["mass", ten(-6)], g: ["mass", ten(-3)], kg: ["mass", ten(0)], t: ["mass", ten(3)],
   "kg/m3": ["density", ten(0)], "g/cm3": ["density", ten(3)],
@@ -45,8 +46,16 @@ export function say(value: Fraction, unit: string): string {
   return `${exact ? "" : "about "}${text}${unit && unit !== "°" ? " " : ""}${unit}`;
 }
 
+/** An amount that may be out by so much, with only the digits that are sure. */
+export function about(value: Fraction, unit: string, rough: Fraction): string {
+  const size = units[unit]?.[1] ?? Fraction.one;
+  const last = ten(Math.max(-3, Math.ceil(Math.log10(rough.div(size).toNumber() * 2 || 1e-9))));
+  const { n, d } = value.div(size).div(last).add(Fraction.half);
+  return `about ${new Fraction(n / d).mul(last).decimal().text}${unit ? " " : ""}${unit}`;
+}
+
 export const isA: Record<Kind, string> = {
-  length: "a length", volume: "a volume", mass: "a mass", density: "a density", angle: "an angle", count: "a count",
+  length: "a length", area: "an area", volume: "a volume", mass: "a mass", density: "a density", angle: "an angle", count: "a count",
 };
 /** A length that only has to be roughly right, to one digit: "0.0002 mm". */
 export const small = (mm: number): string => `${mm.toFixed(Math.max(0, Math.ceil(-Math.log10(mm))))} mm`;

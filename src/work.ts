@@ -1,21 +1,23 @@
 // Works out where everything is and how big, and says what it could not.
 
-import type { Model, Part, Shape } from "./build.ts";
+import { type Model, type Part, type Shape, shapesOf } from "./build.ts";
 import { Fraction } from "./fraction.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
 import { type Axis, axisOf, type Direction, type Place, type Sentence, type Term, toward } from "./sentence.ts";
-import { axes, type Box, lesser, pieces, round, type Solid } from "./solids.ts";
+import { axes, type Box, greater, lesser, pieces, round, type Solid, solidOf, type Step } from "./solids.ts";
 import { Solver, Sum } from "./solve.ts";
 import { say } from "./units.ts";
 
 export { axes, type Box };
-/** `box` is where its sides are. `solid` is what it is, less what is cut from it. */
-export interface Placed { part: Part; box: Box; solid: Solid; from: number[]; cuts: { shape: Shape; box: Box; from: number[] }[] }
+/** `box` is where its sides are. Of a part that is made from several shapes, it is the box round those that it starts with
+ *  and that are added. `solid` is what it is when all is done. `shapes` are those that it is made from, whole. */
+export interface Placed { part: Part; box: Box; solid: Solid; from: number[]; shapes: { shape: Shape; does: "start" | "add" | "keep" | "cut"; box: Box; from: number[] }[] }
 export interface Worked {
   parts: Placed[];
   /** Every size, with the lines that a size worked out came from. */
   sizes: { name: string; value: Fraction; unit: string; at: number; given: boolean; from: number[] }[];
+  /** The box round it all. What is curved is taken as its box here, until an engine has made it. */
   overall: Box;
   relations: number;
 }
@@ -35,7 +37,11 @@ export function along(a: Place, d: Direction, b: Place, left: Left): Sum {
   const by = placeOf(a, left).minus(placeOf(b, left));
   return endOf(toward(d), left) === 1 ? by : by.times(Fraction.one.neg());
 }
-const placeOf = (p: Place, left: Left): Sum => Sum.unknown(end(p.of, axisOf[p.side], endOf(p.side, left)));
+const placeOf = (p: Place, left: Left): Sum => {
+  const x = axisOf[p.side];
+  if (p.as !== "axis") return Sum.unknown(end(p.of, x, endOf(p.side, left)));
+  return Sum.unknown(end(p.of, x, 0)).plus(Sum.unknown(end(p.of, x, 1))).times(Fraction.half);
+};
 
 const facing: Record<Place["side"], Place["side"]> = { left: "right", right: "left", front: "back", back: "front", bottom: "top", top: "bottom" };
 /** Twice how far apart two middles are. */
@@ -63,7 +69,12 @@ export function sums(left: Left) {
   };
 }
 
-export function workOut(m: Model): Outcome {
+/** The directions that a dimension of a shape is told of. */
+const waysOf = (p: Shape, which: string): Axis[] =>
+  which === "across" ? axes.filter((x) => x !== p.along) : which === "long" ? [p.along!] : [which === "deep" ? "y" : which === "high" ? "z" : "x"];
+
+/** `off`: with one shape made so much larger that way than its line says, as an allowance lets it be. */
+export function workOut(m: Model, off?: { shape: string; which: string; by: Fraction }): Outcome {
   const solver = new Solver();
   const lines: number[] = []; // of each equation
   const add = (sum: Sum, at: number) => solver.add(sum, lines.push(at) - 1);
@@ -71,12 +82,17 @@ export function workOut(m: Model): Outcome {
   const linesOf = (equations: number[]) => [...new Set(equations.map((e) => lines[e]!))].filter((l) => l > 0).sort((a, b) => a - b);
 
   for (const s of m.sizes) if (s.given?.kind === "length") add(Sum.unknown(size(s.name)).minus(Sum.number(s.given.value)), s.at);
-  const shapes: Shape[] = m.parts.flatMap((p) => [p, ...p.cuts]);
+  const shapes: Shape[] = m.parts.flatMap(shapesOf);
   for (const p of shapes) {
     const from = (x: Axis) => Sum.unknown(end(p.name, x, 1)).minus(Sum.unknown(end(p.name, x, 0)));
-    for (const { by, which } of p.dimensions)
-      add(from(which === "deep" ? "y" : which === "high" ? "z" : "x").minus(by.is === "number" ? Sum.number(by.amount.value) : Sum.unknown(size((by as { name: string }).name))), p.at);
-    if (p.ball) for (const x of ["y", "z"] as const) add(from(x).minus(from("x")), p.at); // as big one way as another
+    for (const { by, which } of p.dimensions) {
+      const more = off?.shape === p.name && off.which === which ? off.by : Fraction.zero;
+      add(from(waysOf(p, which)[0]!).minus(by.is === "number" ? Sum.number(by.amount.value) : Sum.unknown(size((by as { name: string }).name))).minus(Sum.number(more)), p.at);
+    }
+    if (p.kind !== "box") { // as big one way as another
+      const [first, ...rest] = waysOf(p, "across");
+      for (const x of rest) add(from(x).minus(from(first!)), p.at);
+    }
   }
   for (const r of m.relations) for (const d of differences(r.sentence)) add(d, r.at);
 
@@ -107,13 +123,14 @@ export function workOut(m: Model): Outcome {
     const [from, to] = [0, 1].map((k) => (p: Shape) => Sum.unknown(end(p.name, x, k as 0 | 1))) as [(p: Shape) => Sum, (p: Shape) => Sum];
     const long = (p: Shape) => to(p).minus(from(p));
     const groups: Shape[][] = [];
-    for (const p of shapes.filter((p) => !loose(long(p)))) {
+    const ended = shapes.filter((p) => !p.endless || p.along !== x); // the others have no ends to settle
+    for (const p of ended.filter((p) => !loose(long(p)))) {
       const g = groups.find((g) => !loose(from(p).minus(from(g[0]!))));
       if (g) g.push(p);
       else groups.push([p]);
     }
     groups.sort((a, b) => b.length - a.length);
-    settle(from(groups[0]?.[0] ?? m.parts[0]!));
+    settle(from(groups[0]?.[0] ?? ended[0]!));
     const slide: [number, string][] = [];
     for (const g of groups.slice(1)) {
       if (!loose(from(g[0]!))) continue;
@@ -121,10 +138,10 @@ export function workOut(m: Model): Outcome {
       settle(from(g[0]!));
     }
     for (const [at, names] of grouped(slide)) open.push({ text: `${capital(listed(names))} can still slide ${words[x][1]}.`, at: [at] });
-    const big = (names: string[]) => (names.every((n) => shapes.find((p) => p.name === n)!.ball) ? "big" : words[x][0]);
+    const big = (names: string[]) => (names.every((n) => shapes.find((p) => p.name === n)!.kind === "ball") ? "big" : words[x][0]);
     const unsized: [number, string][] = [];
     const nowhere: [number, string][] = [];
-    for (const p of shapes) {
+    for (const p of ended) {
       if (!loose(from(p)) && !loose(to(p))) continue;
       (loose(from(p)) && loose(to(p)) ? nowhere : unsized).push([p.at, p.name]);
       if (loose(from(p))) settle(from(p));
@@ -140,21 +157,41 @@ export function workOut(m: Model): Outcome {
     const { sum, equations } = solver.value(Sum.unknown(name));
     return { value: sum.and, from: linesOf(equations) };
   };
-  const ends = (p: Shape) => axes.map((x) => [known(end(p.name, x, 0)), known(end(p.name, x, 1))] as const);
-  const raw = m.parts.map((part) => ({ part, ends: ends(part) }));
+  type Ends = ({ value: Fraction; from: number[] } | undefined)[][];
+  const ends = (p: Shape): Ends => axes.map((x) => [0, 1].map((k) => (p.endless && p.along === x ? undefined : known(end(p.name, x, k as 0 | 1)))));
+  const body = (p: Part) => p.steps.flatMap((s) => (s.do === "start" || s.do === "add" ? [s.shape] : []));
+  const raw = m.parts.map((part) => ({ part, body: body(part).map(ends) }));
   // The front left bottom corner of the whole is taken as 0, 0, 0
-  const least = axes.map((_, i) => raw.map((p) => lesser(p.ends[i]![0].value, p.ends[i]![1].value)).reduce(lesser));
-  const place = (shape: Shape, ends: (readonly ReturnType<typeof known>[])[]) => ({
-    shape,
-    box: Object.fromEntries(axes.map((x, i) => [x, ends[i]!.map((e) => e.value.sub(least[i]!))])) as unknown as Box,
-    from: [...new Set([shape.at, ...ends.flat().flatMap((e) => e.from)])].sort((a, b) => a - b),
+  const least = axes.map((_, i) => raw.flatMap((p) => p.body.map((e) => lesser(e[i]![0]!.value, e[i]![1]!.value))).reduce(lesser));
+  const parts = raw.map(({ part, body }): Placed => {
+    const box = round(body.map((e) => boxOf(e)));
+    // what has no ends goes well beyond the part, on both sides
+    function boxOf(ends: Ends): Box {
+      return Object.fromEntries(axes.map((x, i) => {
+        const [a, b] = ends[i]!;
+        if (a && b) return [x, [a.value.sub(least[i]!), b.value.sub(least[i]!)]];
+        const [from, to] = box[x];
+        const more = greater(to.sub(from), Fraction.one);
+        return [x, [from.sub(more), to.add(more)]];
+      })) as unknown as Box;
+    }
+    const shapes = part.steps.flatMap((s) => {
+      if (s.do === "round") return [];
+      const es = ends(s.shape);
+      return [{ shape: s.shape, does: s.do, box: boxOf(es), from: [...new Set([s.shape.at, ...es.flat().flatMap((e) => e?.from ?? [])])].sort((a, b) => a - b) }];
+    });
+    const of = (name: string) => shapes.find((s) => s.shape.name === name)!;
+    const solid = solidOf(part.steps.map((s): Step => {
+      if (s.do !== "round") return { do: s.do, form: { kind: s.shape.kind, box: of(s.shape.name).box, ...(s.shape.along ? { along: s.shape.along } : {}) } };
+      const [a, b] = [of(s.a.of).box, of(s.b.of).box];
+      const at = (p: Place, box: Box): [Fraction, Fraction] => { const v = box[axisOf[p.side]][endOf(p.side, m.left)]; return [v, v]; };
+      const along = axes.find((x) => x !== axisOf[s.a.side] && x !== axisOf[s.b.side])!;
+      const both: [Fraction, Fraction] = [greater(a[along][0], b[along][0]), lesser(a[along][1], b[along][1])];
+      return { do: "round", along, by: s.by.is === "number" ? s.by.amount.value : known(size((s.by as { name: string }).name)).value, edge: { [axisOf[s.a.side]]: at(s.a, a), [axisOf[s.b.side]]: at(s.b, b), [along]: both } as unknown as Box };
+    }));
+    return { part, box, solid, shapes, from: [...new Set([part.at, ...(part.plain ? shapes[0]!.from : shapes.flatMap((s) => s.from))])].sort((a, b) => a - b) };
   });
-  const parts = raw.map(({ part, ends: es }): Placed => {
-    const { box, from } = place(part, es);
-    const cuts = part.cuts.map((c) => place(c, ends(c)));
-    return { part, box, cuts, solid: { box, ball: part.ball, cuts: cuts.map((c) => c.box) }, from };
-  });
-  const there = parts.flatMap((p) => pieces(p.solid));
+  const there = parts.flatMap((p) => (p.solid.curved ? [p.box] : pieces(p.solid)));
   const overall = round(there.length ? there : parts.map((p) => p.box));
   return {
     is: "worked out",
@@ -172,7 +209,7 @@ export function workOut(m: Model): Outcome {
 /** The values, to put into a sentence afterwards: the answer is tested against every relation, not trusted. */
 export function valueOf(w: Worked): (s: Sum) => Fraction {
   const known = new Map<string, Fraction>(w.sizes.map((s) => [size(s.name), s.value]));
-  for (const p of w.parts) for (const [name, box] of [[p.part.name, p.box], ...p.cuts.map((c) => [c.shape.name, c.box])] as [string, Box][])
+  for (const { shape: { name }, box } of w.parts.flatMap((p) => p.shapes))
     for (const x of axes) for (const k of [0, 1] as const) known.set(end(name, x, k), box[x][k]);
   return (s) => [...s.of].reduce((t, [name, k]) => t.add(known.get(name)!.mul(k)), s.and);
 }

@@ -1,7 +1,7 @@
 # What the prototype reads
 
-The notation as it runs today: boxes, boxes with boxes cut from them, and balls, placed by
-relations, fixed and hinged. The core model
+The notation as it runs today: boxes, balls and cylinders, and parts made from several of them by adding,
+keeping within, cutting and rounding, all placed by relations. What is made of boxes, and whole balls, can be hinged. The core model
 ([model.md](model.md)) goes much further. Anything it has that is not here is refused
 by name, never passed over.
 
@@ -20,7 +20,7 @@ node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
 `--parts` adds how big each part is and where. `--at "lid angle 45°"` tells the same with a hinge turned
 so far, and which parts overlap there. It can be given once for each hinge, which turns them together. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
 and 2 if the file cannot be read. `view` writes one page that needs nothing else and works
-without a network. In it, sizes and text can be changed, hinges can be turned, and everything is worked out again.
+without a network. It is 0.7 MB, or 11 MB if there is something round in the model to be made. In it, sizes and text can be changed, hinges can be turned, and everything is worked out again.
 
 ## A file
 
@@ -96,6 +96,33 @@ model Tin
 
   expect:
     at opening 90°, overall: 100 mm wide, 64 mm deep, 106 mm high
+
+model Hook
+  made of: brass, 8500 kg/m3
+
+  part plate:
+    start with upright: a box, 40 mm wide, 4 mm deep, 60 mm high
+    add ledge: a box, 40 mm wide, 20 mm deep, 4 mm high
+      its left and bottom are level with the upright's
+      its back touches the upright's front
+    cut screw hole {end}, for end in top, bottom: a cylinder, 5 mm across, lying front to back, endless
+      its axis is centred on the upright, left to right
+      its axis is 14 mm inside the upright's {end}
+      allowance: 0 to +0.1 mm across
+    round the edge where the ledge's top meets the upright's front: 3 mm
+
+  part peg: a cylinder, 10 mm across, 30 mm high, standing
+    its axis is centred on the ledge, left to right
+    its axis is 8 mm inside the ledge's front
+    its bottom touches the ledge's top
+
+  must hold:
+    each screw hole's side is at least 11.4 mm inside the upright's top and bottom, at every allowance
+    no parts float
+
+  expect:
+    the plate's volume is 12720 mm3
+    the peg's surface is 1099.6 mm2
 ```
 
 Each level is indented by two spaces. A model can say these, in any order, each once
@@ -109,6 +136,8 @@ apart from `part` and `with`:
 | `made of:` | `NAME, DENSITY`. Of all parts, or beneath a part of that one |
 | `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
 | `part NAME: a ball` | `AMOUNT across`, or settled by relations. Its top, left and so on are its outermost points |
+| `part NAME: a cylinder` | `AMOUNT across`, and which way it lies: `standing`, with `AMOUNT high`, or `lying front to back` or `lying left to right`, with `AMOUNT long` |
+| `part NAME:` | With nothing after it, the part is made from several shapes, in steps ([below](#a-part-made-from-several-shapes)) |
 | `relations:` | What settles sizes and places. They can also stand right beneath a part, without the word `relations:`, and there `its` and `it` are that part |
 | `may float:` | Names, or `each shelf` for those of a pattern, with commas. `no parts float` then passes over them |
 | `must hold:` | Tested in every version. Settles nothing |
@@ -120,14 +149,40 @@ Beneath a part, along with its relations and `made of:`
 
 | | |
 |---|---|
-| `cut NAME: a box` | Takes that box away. What is beneath it says where, and there `its` and `it` are the cut. It has sides like any other box, which any sentence can name, and takes up no space |
+| `cut NAME: a box` | Takes that box away, and so with a ball or a cylinder. What is beneath it says where, and there `its` and `it` are the cut. It has sides like any other box, which any sentence can name, and takes up no space |
 | `fixed to PART` | Goes along when PART moves |
 | `hinged to PART: about EDGE, its SIDE moving WAY` | Turns. EDGE is as in `the body's top back edge`, or `its left front edge`. WAY is `up`, `down`, `to the left`, `to the right`, `to the front` or `to the back`, and is where that side sets off to as the angle grows. One line beneath: `called NAME, from 0° to 100°` |
+
+### A part made from several shapes
+
+| | |
+|---|---|
+| `start with NAME: a box` | The first shape. A box, a ball or a cylinder, with the same after it as for a part |
+| `add NAME: a box` | What there was, and this |
+| `keep within NAME: a cylinder` | Only what is also in this |
+| `cut NAME: a cylinder` | What there was, without this |
+| `round the edge where A's top meets B's front: 4 mm` | One straight edge between two flat sides, of the shapes of this part. If it goes in, it is filled up to an arc, and if it sticks out, it is taken off to one. An edge of one box can also be written `round the lid's top front edge: 4 mm` |
+
+Steps are taken **in the order written**. A rounding before a cut and one after it are not the same.
+
+- **Each shape has a name, and its own places.** Beneath it stand the relations that place it, and `its` and `it` are that shape. The
+  part has no places of its own: "the bracket's top" could be the top of several things. `the bracket's volume`, `surface`, how `high` it
+  is, and how far it is from another part are said of the part. A part that is one shape by its own line
+  can be cut, and not added to, so that `the lid's top` stays the top of that shape.
+- **`endless`** is said of a cylinder to be cut, or to keep within. It has no ends then, and it goes right through.
+- **A cylinder's places** are its two ends, called `top` and `bottom`, or `front` and `back`, or `left` and `right`, the outermost line in each
+  other direction, by the same words, **its axis**, and **its side**, which is all the way round. So of a cylinder that lies, `its top` is the highest line of its side.
+- **`allowance: 0 to +0.2 mm across`** beneath a shape says how much more or less than written it may come out. Of the axis nothing is
+  allowed, only of the size. Everything is worked out at the sizes as written, and only what is asked `at every allowance` is tried with them.
+- **What is not read:** a rounding of an edge that goes on past what was named, round a corner that is rounded already or straight on; one that comes to a hole
+  or another shape; and one that ends at something round. How each would end is not settled ([model.md, section 9](model.md#9-open-questions)). The last two can be had by rounding before
+  the cut. Also not read: hollowing out, bevels, holes with a thread, and a hinge in a model with something round in it, other than a ball.
+- A part that ends up in several pieces is told of, and is not a fault.
 
 Relations say where everything is with every hinge at 0°. A part is fixed or hinged once. One
 that is placed against a part that moves has to say what it goes with.
 
-**Units:** pm, nm, µm, mm, cm, m, km; mm3, cm3, m3; mg, g, kg, t; kg/m3, g/cm3; ° or degrees. A number with no
+**Units:** pm, nm, µm, mm, cm, m, km; mm2, cm2, m2; mm3, cm3, m3; mg, g, kg, t; kg/m3, g/cm3; ° or degrees. A number with no
 unit is a count.
 
 **A name** is words, starting with a letter. It cannot have in it a word that sentences
@@ -141,9 +196,12 @@ sizes that are counts, or those and one number more or less. `{n}`, `{n - 1}` an
 last one made. From 1 to 0 makes none, which is fine as long as no sentence needs one, and `the last shelf` does.
 There is no pattern over two counts, such as bays and shelves: write one for each bay.
 
+`for side in left, right` goes through words. `{side}` is filled in, in the name as well as in sentences, so `its axis is 12 mm inside
+the foot's {side}` says it of the left for one and of the right for the other. `each shelf` is said of every one that a pattern made, once in a sentence.
+
 ## Sentences
 
-A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
+A, B are parts or the shapes they are made from; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
 
 | | |
 |---|---|
@@ -153,6 +211,8 @@ A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
 | `A's bottom is 9 mm above B's top` | Also `below`, `right of`, `left of`, `in front of`, `behind` |
 | `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. The same is `A's left and right are 9 mm inside B's left and right`, with the same sides in the same order. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
 | `A is centred on B, left to right` | Also `front to back`, `up and down`, or several. With none, all three |
+| `A's axis is 12 mm inside B's left` | Of a cylinder A. Its axis can stand for a side in all of these, with one side on the other end, or be `centred on B, left to right`. Not along itself |
+| `A's axis is 30 mm right of B's axis` | Two axes that lie the same way. That they are `level` is refused, as they could be so in two directions: say `A is centred on B, up and down` |
 | `gap is 300 mm` | Two amounts |
 
 These only test, so they stand in `must hold:` and `expect:`. Nothing is moved or resized to
@@ -161,7 +221,8 @@ meet one.
 | | |
 |---|---|
 | `gap is at least 300 mm` | Also `is at most`, `is more than`, `is less than`. They can stand in place of `is` or `are` with any amount above and below, as in `A's front is at least 1 m behind B's front` |
-| `overall height is at most 1.8 m` | Also `overall width`, `overall depth`, `mass`, and `A's volume` |
+| `overall height is at most 1.8 m` | Also `overall width`, `overall depth`, `mass`, `A's volume`, and `A's surface`, which is all of it, within holes as well |
+| `A's side is at least 8 mm inside B's left and right` | All round the cylinder A, so from where it comes nearest |
 | `every part is at most 2.4 m long` | The longest way. Also `wide`, `deep`, `high`, and `A is at most 1 m high` |
 | `A's front is behind B's front` | By however little. Also the other five directions |
 | `A is at least 800 mm from B` | The shortest way between them |
@@ -175,6 +236,11 @@ combination of the two, and so on for more: `at every lean, bend and tilt`. Hing
 at angles that are given are not read here, and `--at` does that. Unless it is asked, nothing is looked at but 0°, and the
 result says so.
 
+**At every allowance.** A distance in a direction can be asked `at every allowance`: `each bolt hole's side is at least 8 mm inside the
+foot's left, at every allowance`. Every shape that has an allowance is then taken at both ends of it, in the combination that is worst, and the answer names it. Places move evenly
+as sizes change, so nothing between the ends can be worse. Overlap, the shortest way between two parts, and the overall size are not tried at allowances yet.
+Nor is a pin in its hole, other than by the distance from side to side.
+
 **What stands in a cut** touches its sides from within: `its bottom touches the hollow's bottom`.
 
 In `expect:`, also `overall: AMOUNT wide, AMOUNT deep, AMOUNT high`.
@@ -186,7 +252,7 @@ A sentence is read in every way it can be. If there are two, it is refused and b
 | | |
 |---|---|
 | **sound** | Everything is settled, and nothing is wrong |
-| **not sound** | Everything is settled, and a check fails, two parts overlap, or a size comes out as nothing or less |
+| **not sound** | Everything is settled, and a check fails, two parts overlap, a size comes out as nothing or less, or a step cannot be taken, as where nothing is left |
 | **open** | Something is not settled. Told once for each relation that is missing |
 | **contradiction** | Lines that cannot all be so, which are named. Without any one of them, the others could be |
 | **cannot be read** | With the line, and the name that was probably meant |
@@ -194,7 +260,7 @@ A sentence is read in every way it can be. If there are two, it is refused and b
 Two parts that overlap with every hinge at 0° are always wrong here. Excusing a pair is not read yet.
 
 **What was not looked at** is listed after the checks, each with the sentence that asks for it: overlap
-as a hinge turns, and whether anything floats. The first line counts them: `sound, but 2 things were not looked at`. After them
+as a hinge turns, whether anything floats, and a distance from a shape with an allowance that is not asked at every one. The first line counts them: `sound, but 2 things were not looked at`. After them
 come the ones that need a number, which are ranges of sizes and limits. None of it changes the verdict.
 
 **Ranges.** A model is not sound if any version within its ranges is not. Each length is tried
@@ -209,6 +275,13 @@ again on the answer. Each size and place keeps the lines that settled it. The an
 the Bookshelf, the Low bookshelf, the Armchair and 100 bookshelves of other sizes are the
 same as OpenCascade gives for models built by hand
 ([test/examples.test.ts](../test/examples.test.ts)).
+
+**Parts with something round in them** are made by an engine, OpenCascade. Volumes and surfaces are right to about one part in a million, and are told with no
+more digits than that. Where a shape is, is still exact. The engine's own test is put to every step, since it can be wrong and not say so
+([findings.md, F21](findings.md)). A second engine, Manifold, then makes the same part out of flat faces, and if the two are further apart than those faces explain, that is
+told as a fault, with both numbers. What lies against what is found by moving one part a thousandth of a millimetre and
+asking whether it then goes into the other. An overlap is told with how much is shared and the space that it is in. What is made only of boxes needs no engine and is exact
+([test/engines.test.ts](../test/engines.test.ts), [test/bracket.test.ts](../test/bracket.test.ts)).
 
 **Turned parts.** After a quarter turn everything is still exact. At other angles, positions are
 computed with numbers of about 15 digits, and two parts overlap if one goes into the other by more

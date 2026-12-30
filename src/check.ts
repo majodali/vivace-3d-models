@@ -1,19 +1,20 @@
 // Tests what a model claims, on the positions that were worked out.
 
-import type { Model, Overall, Rule } from "./build.ts";
-import { build } from "./build.ts";
-import type { At, Engine } from "./engines/engine.ts";
+import type { Model, Overall, Rule, Shape } from "./build.ts";
+import { build, shapesOf } from "./build.ts";
+import type { At, Engine, Engines, Span } from "./engines/engine.ts";
 import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
 import { type Angles, type Motion, motionOf, roundTurned } from "./motion.ts";
 import type { Problem } from "./outline.ts";
 import type { Change, Definition } from "./read.ts";
 import { axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
-import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, volume } from "./solids.ts";
+import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, solidOf, surface, volume, wholeBox } from "./solids.ts";
+import type { Sum } from "./solve.ts";
 import { type Long, type Sweep, sweepOf, type Worst } from "./sweep.ts";
 import { type Unasked, unasked } from "./unasked.ts";
-import { type Amount, readAmount, say, small } from "./units.ts";
-import { along, type Box, endOf, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
+import { about, type Amount, readAmount, say, small } from "./units.ts";
+import { along, axes, type Box, endOf, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
 
 export interface Checked {
   text: string; at: number; holds: boolean; found: string; because?: string;
@@ -44,14 +45,26 @@ export interface Report {
   /** How many looks it took to search all angles. And what may have been missed, in mm: an overlap no deeper than `fine`,
    *  and a least or a most that is worse by `close`. Each only if it was asked. */
   searched?: { looks: number; fine?: number; close?: number };
+  /** Parts that are in more than one piece, and in how many. It is told, and nothing is made of it. */
+  inPieces?: { part: string; pieces: number }[];
+  /** What only a full engine could make, and which one did. `second` made the same, and is within so much of it, as a part of 1. */
+  made?: { parts: string[]; by: string; second?: { name: string; within: number } };
   /** How many versions were tried over the ranges that sizes have, and which. */
   ranges?: { tried: number; how: string };
   volume?: Fraction;
   mass?: Fraction;
 }
 
-/** `second` is asked everything that is asked of the tool's own engine about turned parts, and has to agree. */
-export function check(models: Definition[], name: string, changes: Change[] = [], second?: Engine): Report {
+/** Does it take a full engine, or is a second one of use? So that neither is loaded for nothing. */
+export function wanted(models: Definition[]): { full: boolean; second: boolean } {
+  const parts = models.flatMap((m) => m.parts);
+  const full = parts.some((p) => p.steps.some((s) => s.do === "round" || s.shape.kind === "cylinder" || (s.shape.kind === "ball" && p.steps.length > 1)));
+  return { full, second: full || parts.some((p) => p.joints.some((j) => j.hinge)) };
+}
+
+/** `second` is asked everything that is asked of the tool's own engine about turned parts, and makes what the full one makes, and has to agree. */
+export function check(models: Definition[], name: string, changes: Change[] = [], engines: Engines = {}): Report {
+  const { second, full } = engines;
   const { model, problems } = build(models, name, changes);
   const none = { changes, mustHold: [], expected: [], refused: [] };
   if (!model) return { name, verdict: "cannot be read", problems, ...none };
@@ -61,24 +74,36 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   const w = outcome.worked;
   const value = valueOf(w);
   const differences = sums(model.left);
-  const solids = new Map<string, Solid>(w.parts.flatMap((p) => [[p.part.name, p.solid], ...p.cuts.map((c): [string, Solid] => [c.shape.name, { box: c.box, ball: false, cuts: [] }])] as [string, Solid][]));
+  const shapes = w.parts.flatMap((p) => p.shapes);
+  const solids = new Map<string, Solid>([
+    ...shapes.map((s): [string, Solid] => [s.shape.name, solidOf([{ do: "start", form: { kind: s.shape.kind, box: s.box, ...(s.shape.along ? { along: s.shape.along } : {}) } }])]),
+    ...w.parts.map((p): [string, Solid] => [p.part.name, p.solid]),
+  ]);
   const solid = (name: string) => solids.get(name)!;
 
   // sizes the wrong way round, before anything is measured on them: a size by its name
   // first, since the parts that take it would only say the same again
   for (const s of w.sizes) if (!s.given && s.value.sign() <= 0) problems.push({ text: `${s.name} would be ${say(s.value, s.unit)}.`, at: s.from });
-  if (!problems.length) for (const { shape, box, from } of w.parts.flatMap((p) => [{ shape: p.part, box: p.box, from: p.from }, ...p.cuts]))
-    for (const [i, long] of longs(box).slice(0, shape.ball ? 1 : 3).entries())
-      if (long.sign() <= 0) problems.push({ text: `${shape.name} would be ${say(long, "mm")} ${shape.ball ? "across" : measures[i]}.`, at: from });
-  if (!problems.length) for (const p of w.parts)
-    if (!pieces(p.solid).length) problems.push({ text: `Nothing is left of ${p.part.name}, once ${listed(p.cuts.map((c) => c.shape.name))} ${p.cuts.length > 1 ? "are" : "is"} cut from it.`, at: [p.part.at, ...p.cuts.map((c) => c.shape.at)] });
+  if (!problems.length) for (const { shape, box, from } of shapes)
+    for (const [long, which] of measuresOf(shape, box))
+      if (long.sign() <= 0) problems.push({ text: `${shape.name} would be ${say(long, "mm")} ${which}.`, at: from });
+  if (!problems.length) for (const { shape, box } of shapes) {
+    const { name, allowance } = shape;
+    const long = allowance && measuresOf(shape, box).find(([, which]) => which === allowance.which)?.[0].add(allowance.from);
+    if (long && long.sign() <= 0) problems.push({ text: `With its allowance, ${name} could be ${say(long, "mm")} ${allowance.which}.`, at: [allowance.at] });
+  }
+  if (!problems.length) for (const p of w.parts) problems.push(...making(p));
   const sized = !problems.length;
+  if (sized) w.overall = round(w.parts.flatMap((p) => (p.solid.curved ? [measured(p.solid).box] : pieces(p.solid))));
+  const made = sized && full ? secondly(w.parts.filter((p) => p.solid.curved)) : undefined;
   const motion = sized ? motionOf(model, w) : undefined;
   if (motion) problems.push(...motion.problems);
   const moves = !!motion && !motion.problems.length;
   let looks = 0; // at two turned parts
   const searched: NonNullable<Report["searched"]> = { looks: 0 }; // to search all angles
   let sweep: Sweep | undefined;
+  type Off = { shape: string; allowance: NonNullable<Shape["allowance"]>; by: Fraction; value: ReturnType<typeof valueOf> };
+  let tried: Off[] | undefined; // each allowance
 
   // the solver is not trusted: every relation is tried on its answer
   for (const r of model.relations) {
@@ -89,39 +114,43 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     const clashes = new Map<string, { text: string; at: number[]; more: number; parts: string[]; shared: Box[] }>(); // pairs from the same two lines are told together
     for (const [i, a] of w.parts.entries())
       for (const b of w.parts.slice(i + 1)) {
-        const { shared, deep } = meeting(a.solid, b.solid);
+        const { shared, deep, volume: much } = sharing(a.solid, b.solid);
         if (!shared.length) continue;
         const at = [...new Set([a.part.at, b.part.at])];
         const told = clashes.get(at.join());
-        const by = deep ? `${say(deep, "mm")} deep` : "by " + longs(round(shared)).map((l) => say(l, "mm")).join(" x ");
+        const within = longs(round(shared)).map((l) => say(l, "mm")).join(" x ");
+        const by = deep ? `${say(deep, "mm")} deep` : much ? `by ${about(much, "mm3", much.mul(outBy))}, in a space of ${within}` : `by ${within}`;
         if (told) (told.more++, told.parts.push(a.part.name, b.part.name), told.shared.push(...shared));
         else clashes.set(at.join(), { text: `${a.part.name} and ${b.part.name} overlap, ${by}`, at, more: 0, parts: [a.part.name, b.part.name], shared });
       }
     for (const { text, at, more, parts, shared } of clashes.values()) problems.push({ text: `${text}${more ? `, and ${more} more pair${more > 1 ? "s" : ""} from the same lines` : ""}.`, at, parts, shared });
   }
 
-  const volumes = w.parts.map((p) => volume(p.solid));
+  const split = !sized ? [] : w.parts.map((p) => ({ part: p.part.name, pieces: measured(p.solid).bodies })).filter((p) => p.pieces > 1);
+  const volumes = w.parts.map((p) => (sized ? measured(p.solid).volume : p.solid.curved ? Fraction.zero : volume(p.solid)));
+  const curved = w.parts.some((p) => p.solid.curved);
   const cubic = new Fraction(1n, 10n ** 9n); // mm3 in m3
-  const mass = model.parts.every((p) => p.madeOf)
+  const mass = (sized || !curved) && model.parts.every((p) => p.madeOf)
     ? volumes.reduce((t, v, i) => t.add(v.mul(cubic).mul(model.parts[i]!.madeOf!.density.value)), Fraction.zero)
     : undefined;
 
+  // before there are solids, only what is said of places can be tested
   const mustHold = model.mustHold.map((r) => tryRule(r, false));
   for (const c of mustHold) if (!c.holds && c.found !== later && c.found !== already) problems.push({ text: `${c.found}${c.because ? `, because ${c.because}` : ""}.`, at: [c.at], ...(c.parts ? { parts: c.parts } : {}) });
 
   // the ranges and the versions to be refused are of the model as written
-  const ranges = changes.length || problems.length ? undefined : overRanges(models, name, model);
+  const ranges = changes.length || problems.length ? undefined : overRanges(models, name, model, engines);
   if (ranges) problems.push(...ranges.problems);
 
   const expected = changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryRule(e, true) : tryOverall(e)));
   return {
-    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), ...(searched.looks ? { searched } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
+    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), ...(searched.looks ? { searched } : {}), ...(made ? { made } : {}), ...(split.length ? { inPieces: split } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
     ...(ranges ? { ranges: { tried: ranges.tried, how: ranges.how } } : {}),
     verdict: problems.length ? "not sound" : "sound",
     expected,
     refused: changes.length ? [] : model.refused.map((r) => {
       const text = sayChanges(r.changes);
-      const tried = check(models, name, r.changes);
+      const tried = check(models, name, r.changes, full ? { full } : {});
       const base = { text, at: r.at, ...(r.because ? { because: r.because } : {}) };
       if (tried.verdict === "sound") return { ...base, holds: false, found: "nothing is wrong with it" };
       const reasons = [...tried.mustHold.filter((c) => !c.holds).map((c) => c.found), ...tried.problems.map((p) => p.text.replace(/\.$/, ""))];
@@ -130,14 +159,101 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     }),
   };
 
-  function term(t: Term, overall = w.overall): { value: Fraction; unit: string; within: Fraction; name: string } | undefined {
+  function term(t: Term, overall = w.overall): { value: Fraction; unit: string; within: Fraction; name: string; rough?: Fraction } | undefined {
     if (t.is === "number") return { value: t.amount.value, unit: t.amount.unit, within: t.amount.within, name: "" };
-    const is = (value: Fraction, unit: string, name: string) => ({ value, unit, within: Fraction.zero, name });
-    if (t.is === "mass") return mass && is(mass, "kg", "mass");
-    if (t.is === "volume") return is(volume(solid(t.of)), "mm3", `${t.of}'s volume`);
+    const is = (value: Fraction, unit: string, name: string, rough = false) => ({ value, unit, within: Fraction.zero, name, ...(rough ? { rough: value.mul(outBy) } : {}) });
+    if (t.is === "mass") return mass && is(mass, "kg", "mass", curved);
+    if (t.is === "volume" || t.is === "surface") return is(measured(solid(t.of))[t.is], t.is === "volume" ? "mm3" : "mm2", `${t.of}'s ${t.is}`, solid(t.of).curved);
     if (t.is === "overall") return is(longs(overall)[measures.indexOf(t.which)]!, "mm", `overall ${{ wide: "width", deep: "depth", high: "height" }[t.which]}`);
     const s = w.sizes.find((x) => x.name === t.name)!;
     return is(s.value, s.unit, s.name);
+  }
+
+  /** What it is made of, how much of it can be painted, and the box round it. */
+  function measured(s: Solid): { volume: Fraction; surface: Fraction; box: Box; bodies: number } {
+    if (!s.curved) return { volume: volume(s), surface: surface(s), box: round(pieces(s)), bodies: groups(pieces(s).map(wholeBox), (a, b) => meeting(a, b).touch).length };
+    const m = needed().make(s);
+    if ("not" in m) throw new Error(`${full!.name} cannot make a shape on its own.`);
+    return { volume: digits(m.volume), surface: digits(m.surface), box: boxOf(m.box), bodies: m.bodies };
+  }
+  /** A length that an engine found, without the digits that only its rounding made. */
+  function length(mm: number): Fraction {
+    const long = Math.max(...shapes.filter((s) => !s.shape.endless).flatMap((s) => longs(s.box).map((l) => l.toNumber())));
+    return cut(mm, Math.floor(Math.log10(long)) - 7);
+  }
+  function boxOf({ from, to }: Span): Box {
+    return Object.fromEntries(axes.map((x, i) => [x, [length(from[i]!), length(to[i]!)]])) as unknown as Box;
+  }
+  function needed(): NonNullable<Engines["full"]> {
+    if (!full) throw new Error("There is something round here, and no engine was given that can make it.");
+    return full;
+  }
+
+  /** What keeps a part from being made. */
+  function making(p: Placed): Problem[] {
+    const wrong = (text: string, ...at: number[]): Problem[] => [{ text, at }];
+    const name = p.part.name;
+    const steps = p.part.steps;
+    for (const [i, s] of steps.entries()) {
+      const step = p.solid.steps[i]!;
+      if (s.do !== "round" || step.do !== "round") continue;
+      const own = (n: string) => p.shapes.find((x) => x.shape.name === n)!.box;
+      if (step.by.sign() <= 0) return wrong(`${name} would be rounded by ${say(step.by, "mm")}.`, s.at);
+      const within = (box: Box) => axes.every((x) => x === step.along || (step.edge[x][0].compare(box[x][0]) >= 0 && step.edge[x][0].compare(box[x][1]) <= 0));
+      if (!within(own(s.a.of)) || !within(own(s.b.of)) || step.edge[step.along][1].compare(step.edge[step.along][0]) <= 0) return wrong(`${sayPlace(s.a)} and ${sayPlace(s.b)} do not meet, so there is no edge there to round.`, s.at);
+    }
+    const last = (i: number) => { const s = steps[i]!; return s.do === "round" ? "" : s.do === "keep" ? `it is kept within ${s.shape.name}` : `${s.shape.name} is cut from it`; };
+    const all = shapesOf(p.part).slice(1);
+    if (!p.solid.curved) return steps.every((_, i) => pieces(solidOf(p.solid.steps.slice(0, i + 1))).length) ? [] : wrong(`Nothing is left of ${name}, once ${steps.every((s, i) => !i || s.do === "cut") ? `${listed(all.map((c) => c.name))} ${all.length > 1 ? "are" : "is"} cut from it` : last(steps.findLastIndex((s) => s.do !== "round"))}.`, p.part.at, ...all.map((c) => c.at));
+    const m = needed().make(p.solid);
+    if (!("not" in m)) return [];
+    const s = steps[m.step]!;
+    const at = s.do === "round" ? s.at : s.shape.at;
+    if (s.do === "round") {
+      const edge = `the edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)}`;
+      const by = p.solid.steps[m.step] as { by: Fraction };
+      if (m.not === "edge") return wrong(`There is no edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)}, once the steps before it are taken.`, at);
+      if (m.not === "runs") return wrong(`${edge[0]!.toUpperCase()}${edge.slice(1)} does not end where they do. It goes on, round a corner that is rounded already or along something else, and this version does not say how a rounding would end there.`, at);
+      if (m.not === "reach") return wrong(`Rounding ${edge} by ${say(by.by, "mm")} comes to where one of these sides is not whole, or something else stands, and how it goes on there is not said. Round by less, or put the rounding before the step that is in its way.`, at);
+      return wrong(`${full!.name} cannot round ${edge} by ${say(by.by, "mm")}. Most often there is not room for so much.`, at);
+    }
+    if (m.not === "nothing") return wrong(`Nothing is left of ${name}, once ${last(m.step)}.`, p.part.at, at);
+    return wrong(`${full!.name} cannot make ${name}: it fails at ${s.shape.name}.`, at);
+  }
+
+  /** The second engine makes the same, and has to find as much of it. */
+  function secondly(parts: Placed[]): Report["made"] {
+    if (!parts.length) return undefined;
+    let within = 0;
+    let all = !!second;
+    if (second) for (const p of parts) {
+      const [m, other] = [needed().make(p.solid), second.measure(p.solid)];
+      if ("not" in m) continue;
+      if (!other) { all = false; continue; }
+      for (const what of ["volume", "surface"] as const) {
+        const off = other.error[what] + full!.error.measure * m[what];
+        if (Math.abs(other[what] - m[what]) > off) problems.push({ text: `${full!.name} and ${second.name} do not agree on what ${p.part.name} is: its ${what} is ${say(digits(m[what]), what === "volume" ? "mm3" : "mm2")} by one, and ${say(digits(other[what]), what === "volume" ? "mm3" : "mm2")} by the other. One of them is wrong, so neither is to be relied on here.`, at: [p.part.at] });
+        within = Math.max(within, off / m[what]);
+      }
+    }
+    return { parts: parts.map((p) => p.part.name), by: full!.name, ...(all ? { second: { name: second!.name, within } } : {}) };
+  }
+
+  /** What two solids share, and how deep one is in the other where that is known. */
+  /** `deep` for a ball in something flat, and `volume` where something is round: what is shared does not fill the box round it then. */
+  function sharing(a: Solid, b: Solid): { shared: Box[]; deep?: Fraction; volume?: Fraction } {
+    if (!a.curved && !b.curved) return meeting(a, b);
+    const both = beside(a, b) ? needed().shared(a, b) : [];
+    return { shared: both.map((s) => boxOf(s.box)), volume: digits(both.reduce((sum, s) => sum + s.volume, 0)) };
+  }
+  function touching(a: Solid, b: Solid, x?: (typeof axes)[number]): boolean {
+    if (!a.curved && !b.curved) return meeting(a, b).touch;
+    return beside(a, b) && needed().touch(a, b, x);
+  }
+  /** Do the boxes round them touch, or overlap? If they do not, no engine is needed to say that they are apart. */
+  function beside(a: Solid, b: Solid): boolean {
+    const [p, q] = [measured(a).box, measured(b).box];
+    return axes.every((x) => p[x][1].compare(q[x][0]) >= 0 && q[x][1].compare(p[x][0]) >= 0);
   }
 
   /** Asks the tool's own engine, and the second one if there is one. Where they do not agree, one of them is wrong. */
@@ -155,6 +271,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   }
 
   function tryRule(r: Rule, rounded: boolean): Checked {
+    if (!sized && !["level", "apart", "beyond", "inset", "centred"].includes(r.sentence.form) && !(r.sentence.form === "compare" && [r.sentence.a, r.sentence.b].every((t) => t.is === "number" || t.is === "size"))) return { text: r.text, at: r.at, holds: false, found: later };
     if (!r.pose) return tryIt(r, rounded);
     if (!moves) return { text: r.text, at: r.at, holds: false, found: later };
     const base = { text: r.text, at: r.at, ...(r.because ? { because: r.because } : {}) };
@@ -165,7 +282,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     const turns = motion!.turns(pose.angles);
     let some = false;
     const clashes = pairs().flatMap(([a, b]) => {
-      if (turns(a) === turns(b)) return (some ||= meeting(solid(a), solid(b)).shared.length > 0), [];
+      if (turns(a) === turns(b)) return (some ||= sharing(solid(a), solid(b)).shared.length > 0), [];
       const deep = ask("into", a, b, turns, capital(pose.where));
       return deep ? [{ a, b, text: `${a} and ${b} overlap ${pose.where}, by ${tell(deep)}` }] : [];
     });
@@ -189,7 +306,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     let some = false;
     const clashes = pairs().flatMap(([a, b]) => {
       const worst = search().pair("deepest", a, b, called);
-      if (!worst) return (some ||= meeting(solid(a), solid(b)).shared.length > 0), [];
+      if (!worst) return (some ||= sharing(solid(a), solid(b)).shared.length > 0), [];
       searched.looks += worst.looks;
       searched.fine = search().fine;
       const by = motion!.links(a, b).map((l) => l.called).filter((c) => called.includes(c));
@@ -312,22 +429,26 @@ export function check(models: Definition[], name: string, changes: Change[] = []
       const what = limit!.name ? `${limit!.name}, which is ${say(limit!.value, limit!.unit)}` : say(limit!.value, limit!.unit);
       return how === "is" ? `, and not ${what}` : `, and must be ${how.slice(3)} ${what}`;
     };
+    const least = atWorst(r);
     /** In the unit the author wrote, unless digits would be lost by it. */
-    const tell = (value: Fraction, own = "mm"): string => {
+    const tell = (value: Fraction, own = "mm", rough?: Fraction): string => {
       const unit = (limit && !limit.name && limit.unit) || own;
+      if (rough) return about(value, unit, rough);
       return say(value, /^about/.test(say(value, unit)) ? own : unit);
     };
 
     switch (s.form) {
       case "compare": {
         const a = term(s.a, overall);
-        if (!a || !limit) return done(false, `there is no mass, as ${model!.parts.find((p) => !p.madeOf)!.name} is not made of anything`);
+        if (!a || !limit) return done(false, !sized ? later : `there is no mass, as ${model!.parts.find((p) => !p.madeOf)!.name} is not made of anything`);
         const holds = holding(s.how, a.value.compare(limit.value), a.value.sub(limit.value).abs().compare(within) <= 0);
-        return { ...done(holds, `${a.name || "it"} is ${tell(a.value, a.unit)}${holds ? "" : asked(s.how)}`), over: a.value.sub(limit.value).toNumber() };
+        const rough = a.rough ?? limit.rough;
+        if (rough && s.how !== "is" && a.value.sub(limit.value).abs().compare(rough) <= 0) return done(false, `this could not be settled: ${a.name || "it"} is ${tell(a.value, a.unit, rough)}, which may be out by more than there is between that and ${say(limit.value, limit.unit)}`);
+        return { ...done(holds, `${a.name || "it"} is ${tell(a.value, a.unit, a.rough)}${holds ? "" : asked(s.how)}`), over: a.value.sub(limit.value).toNumber() };
       }
       case "long": {
         const all = (s.of ? [s.of] : w.parts.map((p) => p.part.name)).map((name) => {
-          const three = longs(round(pieces(solid(name))));
+          const three = longs(measured(solid(name)).box);
           return { name, long: s.which === "long" ? three.reduce(greater) : three[measures.indexOf(s.which)]! };
         });
         const bad = all.filter(({ long }) => !holding(s.how, long.compare(limit!.value), long.sub(limit!.value).abs().compare(within) <= 0));
@@ -344,44 +465,51 @@ export function check(models: Definition[], name: string, changes: Change[] = []
           const holds = holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0);
           return { ...done(holds, `${s.a} is ${tell(by)} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]), over: by.sub(limit!.value).toNumber() };
         }
+        if (solid(s.a).curved || solid(s.b).curved) {
+          const by = length(needed().apart(solid(s.a), solid(s.b)));
+          const holds = holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0);
+          return done(holds, `${s.a} is ${tell(by)} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]);
+        }
         const d = distance(solid(s.a), solid(s.b));
         const near = compareDistance(d, limit!.value.sub(within)) >= 0 && compareDistance(d, limit!.value.add(within)) <= 0;
         const holds = holding(s.how, compareDistance(d, limit!.value), near);
         return done(holds, `${s.a} is ${tell(lengthOf(d))} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]);
       }
       case "beyond": {
-        const by = value(along(s.a, s.direction, s.b, model!.left));
-        return done(by.sign() > 0, `${way(s.a, by, s.direction, s.b)}${by.sign() > 0 ? "" : `, and must be ${s.direction} it`}`);
+        const { by, at } = least(along(s.a, s.direction, s.b, model!.left));
+        return done(by.sign() > 0, `${way(s.a, by, s.direction, s.b)}${at}${by.sign() > 0 ? "" : `, and must be ${s.direction} it`}`);
       }
       case "apart": {
-        const by = value(along(s.a, s.direction, s.b, model!.left));
+        const { by, at } = least(along(s.a, s.direction, s.b, model!.left));
         const holds = holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0);
-        return done(holds, `${way(s.a, by, s.direction, s.b, tell)}${holds ? "" : `${asked(s.how)} ${s.direction} it`}`);
+        return done(holds, `${way(s.a, by, s.direction, s.b, tell)}${at}${holds ? "" : `${asked(s.how)} ${s.direction} it`}`);
       }
       case "inset": {
         const all = s.pairs.map(([a, b]) => {
           // inside a right is to the left of it
           const [inward] = (Object.keys(opposite) as Direction[]).filter((d) => sideOf[d] === b.side);
           const d = s.which === "outside" ? inward! : opposite[inward!];
-          return { a, b, by: value(along(a, d, b, model!.left)) };
+          return { a, b, ...least(along(a, d, b, model!.left)) };
         });
         const bad = all.find(({ by }) => !holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0));
-        const say1 = ({ a, b, by }: (typeof all)[number]) => `${sayPlace(a)} is ${tell(by.abs())} ${by.sign() < 0 ? { inside: "outside", outside: "inside" }[s.which] : s.which} ${sayPlace(b)}`;
-        return bad ? done(false, `${say1(bad)}${asked(s.how)} ${s.which} it`) : done(true, all.length > 1 ? "it is so" : say1(all[0]!));
+        const say1 = ({ a, b, by, at }: (typeof all)[number]) => `${sayPlace(a)} is ${tell(by.abs())} ${by.sign() < 0 ? { inside: "outside", outside: "inside" }[s.which] : s.which} ${sayPlace(b)}${at}`;
+        const nearest = all.reduce((a, b) => (b.by.compare(a.by) < 0 === (s.how !== "is at most" && s.how !== "is less than") ? b : a));
+        return bad ? done(false, `${say1(bad)}${asked(s.how)} ${s.which} it`) : done(true, all.length < 2 ? say1(all[0]!) : r.allowance ? say1(nearest) : "it is so");
       }
       case "no overlap": {
-        const some = w.parts.some((a, i) => w.parts.slice(i + 1).some((b) => meeting(a.solid, b.solid).shared.length));
+        const some = w.parts.some((a, i) => w.parts.slice(i + 1).some((b) => sharing(a.solid, b.solid).shared.length));
         return done(!some, some ? already : "none do");
       }
       case "no float": {
         const bound = (p: Placed) => !model!.mayFloat.includes(p.part.name);
         // the structure as a whole is the group with the most parts that have to be in it
-        const all = groups(w.parts, (a: Placed, b: Placed) => a.part.joint?.to === b.part.name || b.part.joint?.to === a.part.name || meeting(a.solid, b.solid).touch);
+        const all = groups(w.parts, (a: Placed, b: Placed) => a.part.joint?.to === b.part.name || b.part.joint?.to === a.part.name || touching(a.solid, b.solid));
         const main = all.reduce((a, b) => (b.filter(bound).length > a.filter(bound).length ? b : a));
         const loose = w.parts.filter((p) => bound(p) && !main.includes(p)).map((p) => p.part.name);
         const to = main.map((p) => p.part.name);
         return done(!loose.length, loose.length ? `${listed(loose)} float${loose.length > 1 ? "" : "s"}: nothing links ${loose.length > 1 ? "them" : "it"} to ${listed(to)}` : "none do", loose.length ? loose : undefined);
       }
+      case "meets": throw new Error("Which edge is meant is no check.");
       case "touches":
       case "touches middle":
       case "level":
@@ -393,6 +521,38 @@ export function check(models: Definition[], name: string, changes: Change[] = []
         return done(true, "it is so");
       }
     }
+  }
+
+  /** `value`, or with an allowance the one that is worst for the check, and what that is with. */
+  function atWorst(r: Rule): (s: Sum) => { by: Fraction; at: string } {
+    if (!r.allowance) return (s) => ({ by: value(s), at: "" });
+    const s = r.sentence;
+    const how = "how" in s ? s.how : "is at least";
+    const limit = "how" in s && "by" in s ? term(s.by)!.value : Fraction.zero;
+    return (sum) => {
+      const now = value(sum);
+      // each place moves evenly with each size, so the least and the most are with every one of them at an end
+      const ends = (low: boolean) => offs().reduce(({ by, at }, { shape, allowance: { from, to, which }, by: tried, value: then }) => {
+        const each = then(sum).sub(now).div(tried);
+        if (each.isZero()) return { by, at };
+        const off = (each.sign() > 0) === low ? from : to;
+        return { by: by.add(each.mul(off)), at: off.isZero() ? at : [...at, `${shape} ${changedBy(off, which)}`] };
+      }, { by: now, at: [] as string[] });
+      const [low, high] = [ends(true), ends(false)];
+      const worst = how === "is at least" || how === "is more than" ? low : how !== "is" ? high : low.by.sub(limit).abs().compare(high.by.sub(limit).abs()) >= 0 ? low : high;
+      return { by: worst.by, at: worst.at.length ? `, with ${listed(worst.at)}` : "" };
+    };
+  }
+  /** Each allowance, with all the places as they are when it is taken up to one end. */
+  function offs(): Off[] {
+    return (tried ??= model!.parts.flatMap(shapesOf).flatMap((s): Off[] => {
+      if (!s.allowance) return [];
+      const by = s.allowance.to.isZero() ? s.allowance.from : s.allowance.to;
+      const o = workOut(model!, { shape: s.name, which: s.allowance.which, by });
+      if (o.is === "worked out") return [{ shape: s.name, allowance: s.allowance, by, value: valueOf(o.worked) }];
+      problems.push({ text: `If ${s.name} is ${changedBy(by, s.allowance.which)}, as its allowance lets it be, these cannot all be so.`, at: [...new Set([s.allowance.at, ...o.problems.flatMap((p) => p.at)])] });
+      return [];
+    }));
   }
 
   function way(a: Place, by: Fraction, d: Direction, b: Place, tell = (v: Fraction) => say(v, "mm")): string {
@@ -413,15 +573,34 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   /** Is there something of each where they are to touch? */
   function meet(s: Extract<Sentence, { form: "touches" | "touches middle" }>): boolean {
-    // what stands in a cut touches the part that it is cut from
-    const of = (n: string) => solid(w.parts.find((p) => p.cuts.some((c) => c.shape.name === n))?.part.name ?? n);
-    const [a, b] = [of(s.form === "touches" ? s.a.of : s.a), of(s.b.of)];
+    const names = [s.form === "touches" ? s.a.of : s.a, s.b.of] as const;
+    const owner = (n: string) => w.parts.find((p) => p.part.name === n || p.shapes.some((c) => c.shape.name === n))!;
+    // a shape touches with what the part is there, so what stands in a cut touches the part that it is cut from. Two of one part are taken as they are
+    const [a, b] = owner(names[0]) === owner(names[1]) ? names.map(solid) as [Solid, Solid] : names.map((n) => owner(n).solid) as [Solid, Solid];
     const axis = axisOf[s.b.side];
-    return a.ball || b.ball ? meeting(a, b).touch : against(a, b, axis, solid(s.b.of).box[axis][endOf(s.b.side, model!.left)]);
+    if (a.curved || b.curved) return touching(a, b, axis) || sharing(a, b).shared.length > 0;
+    return a.ball || b.ball ? touching(a, b) : against(a, b, axis, solid(s.b.of).box[axis][endOf(s.b.side, model!.left)]);
   }
 }
 
+/** Volumes and surfaces of what an engine made may be out by this part of them. */
+const outBy = new Fraction(1n, 1_000_000n);
+/** To the nearest whole of a power of ten. */
+const cut = (x: number, power: number): Fraction =>
+  power < 0 ? new Fraction(BigInt(Math.round(x * 10 ** -power)), 10n ** BigInt(-power)) : new Fraction(BigInt(Math.round(x / 10 ** power)) * 10n ** BigInt(power));
+const digits = (x: number): Fraction => (x ? cut(x, Math.floor(Math.log10(Math.abs(x))) - 9) : Fraction.zero);
+
 const measures = ["wide", "deep", "high"] as const;
+/** How big a shape is, with the word for each way. */
+export function measuresOf(s: Shape, box: Box): [Fraction, string][] {
+  const [x, y, z] = longs(box) as [Fraction, Fraction, Fraction];
+  if (s.kind === "box") return [[x, "wide"], [y, "deep"], [z, "high"]];
+  const across: [Fraction, string] = [s.along === "x" ? y : x, "across"];
+  return s.kind === "ball" || s.endless ? [across] : [across, [{ x, y, z }[s.along!], s.along === "z" ? "high" : "long"]];
+}
+/** "6.6 mm across, endless, standing" */
+export const sayShape = (s: Shape, box: Box, unit = "mm"): string =>
+  [...measuresOf(s, box).map(([l, which]) => `${say(l, unit)} ${which}`), ...(s.endless ? ["endless"] : []), ...(s.along ? [{ x: "lying left to right", y: "lying front to back", z: "standing" }[s.along]] : [])].join(", ");
 /** Of a check at an angle, when something is wrong that has to be mended before there is an angle. */
 const later = "this cannot be looked at until that is mended";
 /** Overlap is looked at whether it is asked for or not, so it has been told. */
@@ -436,7 +615,7 @@ const holding = (how: Compare, by: -1 | 0 | 1, near: boolean): boolean =>
 const together = 256;
 
 /** Tries a model over the ranges its sizes have. */
-function overRanges(models: Definition[], name: string, model: Model): { tried: number; how: string; problems: Problem[] } | undefined {
+function overRanges(models: Definition[], name: string, model: Model, { full }: Engines): { tried: number; how: string; problems: Problem[] } | undefined {
   const ranged = model.sizes.filter((s) => s.range);
   if (!ranged.length) return undefined;
   /** So many values, evenly from one end to the other, without the one that is written. */
@@ -459,7 +638,7 @@ function overRanges(models: Definition[], name: string, model: Model): { tried: 
   ].sort((a, b) => a.length - b.length); // what is wrong is told with as few changes as will do
 
   const failed = versions.flatMap((v) => {
-    const r = check(models, name, v);
+    const r = check(models, name, v, full ? { full } : {});
     return r.problems.length ? [{ v, first: r.problems[0]! }] : [];
   });
   const told: typeof failed = [];
@@ -493,3 +672,8 @@ const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 export const sayChanges = (cs: Change[]): string => cs.map((c) => `with ${c.size}: ${say(c.to.value, c.to.unit)}`).join(", ");
 export const sayOverall = (w: Worked, unit: string): string => sayBox(w.overall, unit);
 export const sayBox = (b: Box, unit: string): string => longs(b).map((l, i) => `${say(l, unit)} ${measures[i]}`).join(", ");
+/** "0.2 mm wider", "0.1 mm less across". */
+const changedBy = (by: Fraction, which: string): string => {
+  const more = ({ wide: "wider", deep: "deeper", high: "higher", long: "longer" } as Record<string, string>)[which];
+  return `${say(by.abs(), "mm")} ${by.sign() > 0 ? more ?? `more ${which}` : `less ${which}`}`;
+};

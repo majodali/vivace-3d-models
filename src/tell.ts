@@ -1,13 +1,16 @@
 // A report as text.
 
-import { type Checked, type Report, sayBox, sayChanges, sayOverall } from "./check.ts";
+import { type Checked, measuresOf, type Report, sayBox, sayChanges, sayOverall, sayShape } from "./check.ts";
 import { own } from "./engines/own.ts";
+import { Fraction } from "./fraction.ts";
 import { type Angles, roundTurned, settled } from "./motion.ts";
+import { shapesOf } from "./build.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
+import { listed } from "./sentence.ts";
 import { notLookedAt } from "./unasked.ts";
 import { say, small } from "./units.ts";
-import { axes, type Box, endOf } from "./work.ts";
+import { axes, type Box, endOf, type Placed } from "./work.ts";
 
 export const lines = (at: number[]): string => {
   const ls = [...new Set(at)].filter((l) => l > 0);
@@ -22,8 +25,21 @@ function where(b: Box, left: Left): string {
   return `${sayBox(b, "mm")}; ${axes.map((x, i) => `${say(b[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ")}`;
 }
 
+/** A shape that a part is made from. Of a cylinder, where its axis is, and its first end if it has one. */
+export function whereShape({ shape: s, box: b }: Placed["shapes"][number], left: Left): string {
+  if (s.kind === "box") return where(b, left);
+  if (s.kind === "ball") return `${say(measuresOf(s, b)[0]![0], "mm")} across; ${where(b, left).split("; ")[1]}`;
+  const from = [`from the ${endOf("left", left) === 0 ? "left" : "right"}`, "from the front", "up"];
+  const at = axes.flatMap((x, i) => (x === s.along ? [] : [`${say(b[x][0].add(b[x][1]).mul(Fraction.half), "mm")} ${from[i]}`]));
+  const end = axes.indexOf(s.along!);
+  return `${sayShape(s, b)}; its axis ${at.join(", ")}${s.endless ? "" : `, and it starts ${say(b[s.along!][0], "mm")} ${from[end]}`}`;
+}
+const does = { start: "the start of", add: "added to", keep: "which it is kept within, for", cut: "cut from" } as const;
+
 /** Is everything as the file says it is? */
 export const asSaid = (r: Report): boolean => r.verdict === "sound" && [...r.expected, ...r.refused].every((c) => c.holds);
+
+export const percent = (part: number): string => `${+(part * 100).toPrecision(1)} %`;
 
 /** With `parts`, also how big each part is and where. With `angles`, that is with the hinges turned so far. */
 export function tell(r: Report, source: string, parts = false, angles?: Angles): string {
@@ -46,6 +62,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
     out.push("", "Worked out");
     for (const s of w.sizes) if (!s.given) out.push(`  ${s.name} is ${say(s.value, s.unit)}${lines(s.from)}`);
     out.push(`  overall: ${sayOverall(w, "mm")}`);
+    for (const p of r.inPieces ?? []) out.push(`  ${p.part} is in ${p.pieces} separate pieces`);
     if (r.mass) out.push(`  mass is ${say(r.mass, "kg")}`);
   }
   if (w && r.model && parts && places.length) {
@@ -54,11 +71,10 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
   } else if (w && r.model && parts) {
     const first = endOf("left", r.model.left) === 0 ? "left" : "right";
     out.push("", `Parts, from the front, bottom and ${first} of it all`);
-    for (const { part, box, cuts } of w.parts)
-      for (const s of [{ shape: part, box }, ...cuts]) {
-        const [long, at] = where(s.box, r.model.left).split("; ");
-        out.push(`  ${s.shape.name}${s.shape === part ? "" : `, cut from ${part.name}`}: ${s.shape.ball ? `${say(s.box.x[1].sub(s.box.x[0]), "mm")} across` : long}; ${at}`);
-      }
+    for (const { part, box, shapes } of w.parts) {
+      if (!part.plain) out.push(`  ${part.name}, made from ${listed(shapes.map((s) => s.shape.name))}`);
+      for (const s of shapes) out.push(`  ${s.shape.name}${part.plain && s === shapes[0] ? "" : `, ${does[s.does]} ${part.name}`}: ${part.plain && s === shapes[0] && s.shape.kind === "box" ? where(box, r.model.left) : whereShape(s, r.model.left)}`);
+    }
   }
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
   if (r.expected.length) out.push("", "Expected", ...r.expected.map(tried));
@@ -67,9 +83,12 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
   if (r.unasked?.limits.length) out.push("", `${r.unasked.looks.length ? "Nor this, as it" : "Not looked at, as it"} needs a number from you`, ...r.unasked.limits.map((l) => `  ${l.what}   (${l.ask})`));
   if (w && r.model) {
     const n = r.model.parts.length;
+    const loose = r.model.parts.flatMap(shapesOf).filter((s) => s.allowance).length;
     out.push("", "What this rests on",
       `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
       `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap${r.motion?.hinges.length ? ", with every hinge at 0°" : ""}.` : "There is one part, so nothing can overlap."}`,
+      ...(r.made ? [`  ${listed(r.made.parts)} ${r.made.parts.length > 1 ? "were" : "was"} made by ${r.made.by}. A volume or a surface, and the mass from it, is right to about one part in a million.${r.made.second ? ` ${r.made.second.name}, which shares no code with it, made the same out of flat faces and agrees, as closely as those allow: to ${percent(r.made.second.within)}.` : ""}`] : []),
+      ...(loose ? [`  ${loose} shape${loose > 1 ? "s have" : " has"} an allowance. ${r.model.mustHold.some((c) => c.allowance) ? `What is asked "at every allowance" was looked at with each of them at both ends, in the combination that is worst.` : ""} All else is at the sizes as written.`.replace("  All", " All")] : []),
       ...(r.turned ? [`  Turned parts were looked at ${r.turned.looks} times, with numbers of about 15 digits.${r.turned.second ? ` ${r.turned.second}, which shares no code with this, looked at the same and agrees.` : ""}`] : []),
       ...(r.searched ? [`  "Every" is every angle there is, and of several hinges every combination. It took ${r.searched.looks} looks.${r.searched.fine ? ` Only an overlap of less than ${small(r.searched.fine)} can have been missed.` : ""}${r.searched.close ? ` A least or a most may be out by ${small(r.searched.close)}, unless more is said.` : ""}`] : []),
       ...(r.ranges ? [`  ${r.ranges.tried} versions were tried over the ranges given: ${r.ranges.how}.`] : []),
