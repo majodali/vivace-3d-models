@@ -16,7 +16,7 @@ node src/cli.ts check examples/bookshelf.3d "Low bookshelf" --with "shelves: 4" 
 node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
 ```
 
-`check` ends with 0 if everything the file says of itself is so, 1 if something is not,
+`--parts` adds how big each part is and where. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
 and 2 if the file cannot be read. `view` writes one page that needs nothing else and works
 without a network. In it, sizes and text can be changed, and everything is worked out again.
 

@@ -7,7 +7,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"by-hand/*.test.ts\" \"test/*.test.ts\"",
+    "test": "node --test \"by-hand/*.test.ts\" \"test/*.test.ts\" \"trials/*/key/*.test.ts\"",
     "types": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,0 +1,50 @@
+model Table
+  sizes:
+    length: 1600 mm
+    depth: 800 mm
+    height: 740 mm
+
+  part table top: a box, length wide, depth deep, 30 mm high
+
+  part front left leg: a box, 70 mm wide, 70 mm deep
+    its top touches the table top's bottom
+    it is 40 mm inside the table top's left and front
+
+  part front right leg: a box, 70 mm wide, 70 mm deep
+    its top and bottom are level with the front left leg's
+    it is 40 mm inside the table top's right and front
+
+  part back left leg: a box, 70 mm wide, 70 mm deep
+    its top and bottom are level with the front left leg's
+    it is 40 mm inside the table top's left and back
+
+  part back right leg: a box, 70 mm wide, 70 mm deep
+    its top and bottom are level with the front left leg's
+    it is 40 mm inside the table top's right and back
+
+  part front rail: a box, 20 mm deep, 100 mm high
+    its top touches the table top's bottom
+    its left touches the front left leg's right
+    its right touches the front right leg's left
+    its front is 10 mm behind the front left leg's front
+
+  part back rail: a box, 20 mm deep, 100 mm high
+    its top touches the table top's bottom
+    its left touches the back left leg's right
+    its right touches the back right leg's left
+    its back is 10 mm in front of the back left leg's back
+
+  part left rail: a box, 20 mm wide, 100 mm high
+    its top touches the table top's bottom
+    its front touches the front left leg's back
+    its back touches the back left leg's front
+    its left is 10 mm right of the front left leg's left
+
+  part right rail: a box, 20 mm wide, 100 mm high
+    its top touches the table top's bottom
+    its front touches the front right leg's back
+    its back touches the back right leg's front
+    its right is 10 mm left of the front right leg's right
+
+  relations:
+    the table top's top is height above the front left leg's bottom

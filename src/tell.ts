@@ -3,6 +3,7 @@
 import { type Checked, type Report, sayChanges, sayOverall } from "./check.ts";
 import type { Problem } from "./outline.ts";
 import { say } from "./units.ts";
+import { axes, endOf } from "./work.ts";
 
 export const lines = (at: number[]): string => {
   const ls = [...new Set(at)].filter((l) => l > 0);
@@ -14,7 +15,8 @@ const tried = (c: Checked): string => `  ${c.holds ? "yes" : "NO "}  ${c.text}${
 /** Is everything as the file says it is? */
 export const asSaid = (r: Report): boolean => r.verdict === "sound" && [...r.expected, ...r.refused].every((c) => c.holds);
 
-export function tell(r: Report, source: string): string {
+/** With `parts`, also how big each part is and where. */
+export function tell(r: Report, source: string, parts = false): string {
   const out = [`${r.name}${r.changes.length ? `, ${sayChanges(r.changes)}` : ""}: ${r.verdict}`];
   if (r.problems.length) out.push("", "Problems", ...r.problems.map(problem));
   if (r.verdict === "contradiction") {
@@ -27,6 +29,15 @@ export function tell(r: Report, source: string): string {
     for (const s of w.sizes) if (!s.given) out.push(`  ${s.name} is ${say(s.value, s.unit)}${lines(s.from)}`);
     out.push(`  overall: ${sayOverall(w, "mm")}`);
     if (r.mass) out.push(`  mass is ${say(r.mass, "kg")}`);
+  }
+  if (w && r.model && parts) {
+    const first = endOf("left", r.model.left) === 0 ? "left" : "right";
+    out.push("", `Parts, from the front, bottom and ${first} of it all`);
+    for (const { part, box } of w.parts) {
+      const long = axes.map((x, i) => `${say(box[x][1].sub(box[x][0]), "mm")} ${["wide", "deep", "high"][i]}`).join(", ");
+      const at = axes.map((x, i) => `${say(box[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ");
+      out.push(`  ${part.name}: ${long}; ${at}`);
+    }
   }
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
   if (r.expected.length) out.push("", "Expected", ...r.expected.map(tried));

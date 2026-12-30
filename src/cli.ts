@@ -1,4 +1,4 @@
-// node src/cli.ts check FILE [MODEL] [--with "height: 900 mm"]...
+// node src/cli.ts check FILE [MODEL] [--with "height: 900 mm"]... [--parts]
 // node src/cli.ts view FILE [-o PAGE.html]
 //
 // Exit code: 0 when everything is as the file says, 1 when something is not, 2 when the
@@ -11,7 +11,7 @@ import { type Change, read } from "./read.ts";
 import { asSaid, problem, tell } from "./tell.ts";
 import { readAmount } from "./units.ts";
 
-const usage = `node src/cli.ts check FILE [MODEL] [--with "SIZE: AMOUNT"]...
+const usage = `node src/cli.ts check FILE [MODEL] [--with "SIZE: AMOUNT"]... [--parts]
 node src/cli.ts view FILE [-o PAGE.html]`;
 
 function stop(text: string): never {
@@ -39,7 +39,12 @@ if (command === "view") {
 } else {
   const changes: Change[] = [];
   let only: string | undefined;
+  let parts = false;
   for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--parts") {
+      parts = true;
+      continue;
+    }
     if (rest[i] !== "--with") {
       if (only) stop(usage);
       only = rest[i];
@@ -58,6 +63,6 @@ if (command === "view") {
   if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.`);
   if (changes.length && !only) only = models[0]!.name;
   const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes));
-  console.log(reports.map((r) => tell(r, source)).join("\n\n\n"));
+  console.log(reports.map((r) => tell(r, source, parts)).join("\n\n\n"));
   process.exitCode = reports.some((r) => r.verdict === "cannot be read") ? 2 : reports.every(asSaid) ? 0 : 1;
 }

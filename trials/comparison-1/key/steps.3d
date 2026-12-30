@@ -1,0 +1,22 @@
+model Steps
+  sizes:
+    climb: 1400 mm
+    going: 260 mm
+    treads: 7
+    rise: worked out
+
+  part floor: a box, 1000 mm wide, 4000 mm deep, 150 mm high
+
+  part landing: a box, 1000 mm wide, 1200 mm deep, 150 mm high
+    its left and back are level with the floor's
+    its top is climb above the floor's top
+
+  part tread {n}, for n from 1 to treads: a box, 1000 mm wide, 300 mm deep, 40 mm high
+    its left is level with the floor's left
+
+  relations:
+    tread 1's top is rise above the floor's top
+    tread {n}'s top is rise above tread {n - 1}'s top, for n from 2 to treads
+    tread {n}'s front is going behind tread {n - 1}'s front, for n from 2 to treads
+    the landing's top is rise above the last tread's top
+    the last tread's back is level with the landing's front
