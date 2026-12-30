@@ -1,0 +1,38 @@
+model Screen
+  sizes:
+    panel width: 500 mm
+    panel height: 1700 mm
+
+  part post: a box, 60 mm wide, 60 mm deep, 1800 mm high
+
+  part panel 1: a box, panel width wide, 30 mm deep, panel height high
+    its left touches the post's right
+    its front is level with the post's front
+    its bottom is 50 mm above the post's bottom
+    hinged to the post: about its left front edge, its right moving to the front
+      called angle 1, from 0° to 90°
+    cut window 1: a box, 260 mm wide, 30 mm deep, 400 mm high
+      it is centred on panel 1, left to right and front to back
+      its top is 200 mm below panel 1's top
+
+  part panel 2: a box, panel width wide, 30 mm deep, panel height high
+    its left touches panel 1's right
+    its front and top are level with panel 1's
+    hinged to panel 1: about its left back edge, its right moving to the back
+      called angle 2, from 0° to 180°
+    cut window 2: a box, 260 mm wide, 30 mm deep, 400 mm high
+      it is centred on panel 2, left to right and front to back
+      its top is 200 mm below panel 2's top
+
+  part panel 3: a box, panel width wide, 30 mm deep, panel height high
+    its left touches panel 2's right
+    its front and top are level with panel 2's
+    hinged to panel 2: about its left front edge, its right moving to the front
+      called angle 3, from 0° to 180°
+    cut window 3: a box, 260 mm wide, 30 mm deep, 400 mm high
+      it is centred on panel 3, left to right and front to back
+      its top is 200 mm below panel 3's top
+
+  part knob: a ball, 40 mm across
+    it touches the middle of panel 3's right
+    fixed to panel 3

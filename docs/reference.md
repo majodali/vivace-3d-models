@@ -17,7 +17,8 @@ node src/cli.ts check examples/bookshelf.3d "Low bookshelf" --with "shelves: 4" 
 node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
 ```
 
-`--parts` adds how big each part is and where. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
+`--parts` adds how big each part is and where. `--at "lid angle 45°"` tells the same with a hinge turned
+so far, and what overlaps there. It can be given once for each hinge. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
 and 2 if the file cannot be read. `view` writes one page that needs nothing else and works
 without a network. In it, sizes and text can be changed, hinges can be turned, and everything is worked out again.
 

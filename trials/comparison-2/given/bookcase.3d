@@ -1,0 +1,39 @@
+# A bookcase with evenly spaced shelves between two sides, and a thin back.
+
+model Bookcase
+  sizes:
+    width: 800 mm
+    height: 2000 mm
+    depth: 300 mm
+    board: 20 mm
+    plinth: 80 mm
+    shelves: 6
+    shelf length: worked out
+    space: worked out
+
+  part left side: a box, board wide, depth deep, height high
+
+  part right side: a box, board wide
+    its right is width right of the left side's left
+    its front, back, top and bottom are level with the left side's
+
+  part shelf {n}, for n from 1 to shelves: a box, shelf length wide, board high
+    its left touches the left side's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+
+  part back panel: a box, 8 mm deep
+    its front touches the left side's back
+    its left is level with the left side's left
+    its right is level with the right side's right
+    its top is level with the left side's top
+    its bottom is level with shelf 1's bottom
+
+  relations:
+    shelf 1's bottom is plinth above the left side's bottom
+    shelf {n}'s bottom is space above shelf {n - 1}'s top, for n from 2 to shelves
+    the last shelf's top is level with the left side's top
+
+  must hold:
+    shelf length is at most 800 mm
+      because: a longer one sags under books

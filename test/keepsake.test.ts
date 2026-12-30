@@ -2,8 +2,10 @@
 // angle. What the tool then says is pinned.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { area } from "../by-hand/kernel.ts";
 import { body } from "../by-hand/keepsake-box.ts";
 import { check } from "../src/check.ts";
@@ -117,4 +119,23 @@ test("what is drawn of the body has the area that OpenCascade gives it, and face
   }
   assert.ok(Math.abs(square - area(body)) < 1e-6, `${square}, and by hand ${area(body)}`);
   assert.ok(Math.abs(inside - 757476) < 1e-6, `the triangles hold ${inside} mm3`);
+});
+
+test("with --at, what is told is where everything is once it has turned", () => {
+  const at = (file: string, ...asked: string[]) => {
+    const r = spawnSync(process.execPath, ["src/cli.ts", "check", file, ...asked.flatMap((a) => ["--at", a])], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });
+    return { code: r.status, text: r.stdout + r.stderr };
+  };
+  const open = at("examples/keepsake-box.3d", "lid angle 90°");
+  assert.equal(open.code, 0);
+  assert.equal(/\nAt [\s\S]*?\n\n/.exec(open.text)![0].trim(), `At lid angle 90°
+  overall: 218 mm wide, 150.5 mm deep, 243 mm high
+  body: 218 mm wide, 138 mm deep, 89 mm high; 0 mm from the left, 16 mm from the front, 0 mm up
+  lid: 218 mm wide, 9 mm deep, 138 mm high; 0 mm from the left, 154 mm from the front, 89 mm up
+  knob: 16 mm wide, 16 mm deep, 16 mm high; 101 mm from the left, 150.5 mm from the front, 227 mm up`);
+  assert.match(at("examples/keepsake-box.3d", "lid angle 45 degrees").text, /lid: .* {3}\(the box round it, as it is turned\)/);
+  assert.match(at("trials/comparison-2/key/models/screen.3d", "angle 1 0°", "angle 2 180°").text, /At angle 1 0° and angle 2 180°\n[\s\S]*post and panel 3 overlap here\./);
+  assert.deepEqual(at("examples/keepsake-box.3d", "lid angle 145°"), { code: 2, text: "lid angle goes from 0° to 100°, so it is never 145°.\n" });
+  assert.deepEqual(at("examples/keepsake-box.3d", "lid 45°"), { code: 2, text: `Keepsake box has no hinge angle called "lid". It has lid angle.\n` });
+  assert.deepEqual(at("examples/keepsake-box.3d", "wide open"), { code: 2, text: `"wide open" is not an angle. Write --at "lid angle 45°".\n` });
 });

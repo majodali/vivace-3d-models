@@ -1,4 +1,4 @@
-// node src/cli.ts check FILE [MODEL] [--with "height: 900 mm"]... [--parts]
+// node src/cli.ts check FILE [MODEL] [--with "height: 900 mm"]... [--at "lid angle 45°"]... [--parts]
 // node src/cli.ts view FILE [-o PAGE.html]
 //
 // Exit code: 0 when everything is as the file says, 1 when something is not, 2 when the
@@ -9,9 +9,10 @@ import { basename } from "node:path";
 import { check } from "./check.ts";
 import { type Change, read } from "./read.ts";
 import { asSaid, problem, tell } from "./tell.ts";
-import { readAmount } from "./units.ts";
+import type { Angles } from "./motion.ts";
+import { readAmount, say } from "./units.ts";
 
-const usage = `node src/cli.ts check FILE [MODEL] [--with "SIZE: AMOUNT"]... [--parts]
+const usage = `node src/cli.ts check FILE [MODEL] [--with "SIZE: AMOUNT"]... [--at "HINGE ANGLE"]... [--parts]
 node src/cli.ts view FILE [-o PAGE.html]`;
 
 function stop(text: string): never {
@@ -38,11 +39,19 @@ if (command === "view") {
   console.log(`${out} was written. It needs nothing else, and works without a network.`);
 } else {
   const changes: Change[] = [];
+  const angles: Angles = {};
   let only: string | undefined;
   let parts = false;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--parts") {
       parts = true;
+      continue;
+    }
+    if (rest[i] === "--at") {
+      const m = /^(.+?):? (\S+(?:°| degrees))$/.exec(rest[++i] ?? "");
+      const to = m && readAmount(m[2]!.split(" "));
+      if (!m || !to) stop(`"${rest[i] ?? ""}" is not an angle. Write --at "lid angle 45°".`);
+      angles[m[1]!] = to.value;
       continue;
     }
     if (rest[i] !== "--with") {
@@ -61,10 +70,16 @@ if (command === "view") {
     process.exit(2);
   }
   if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.${changes.length ? ` If "${only}" belongs to a change, put the whole change in quotes: --with "height: 900 mm".` : ""}`);
-  if (changes.length && !only) only = models[0]!.name;
+  if ((changes.length || Object.keys(angles).length) && !only) only = models[0]!.name;
   // what turns is looked at by a second engine as well
   const second = models.some((m) => m.parts.some((p) => p.joints.some((j) => j.hinge))) ? await (await import("./engines/manifold.ts")).manifold() : undefined;
   const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes, second));
-  console.log(reports.map((r) => tell(r, source, parts)).join("\n\n\n"));
+  for (const r of reports) for (const [called, a] of Object.entries(angles)) {
+    const h = r.motion?.hinges.find((h) => h.called === called);
+    if (r.motion && !h) stop(`${r.name} has no hinge angle called "${called}". It has ${r.motion.hinges.map((h) => h.called).join(", ") || "none"}.`);
+    if (h && (a.compare(h.from) < 0 || a.compare(h.to) > 0)) stop(`${called} goes from ${say(h.from, "°")} to ${say(h.to, "°")}, so it is never ${say(a, "°")}.`);
+  }
+  const posed = Object.keys(angles).length ? angles : undefined;
+  console.log(reports.map((r) => tell(r, source, parts || !!posed, posed)).join("\n\n\n"));
   process.exitCode = reports.some((r) => r.verdict === "cannot be read") ? 2 : reports.every(asSaid) ? 0 : 1;
 }

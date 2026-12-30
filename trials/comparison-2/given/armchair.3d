@@ -1,0 +1,35 @@
+# An armchair with a pocket for books on the outside of one arm.
+
+model Armchair
+  left and right: its own
+
+  sizes:
+    width: 820 mm
+    depth: 780 mm
+    seat height: 430 mm
+
+  part left arm: a box, 140 mm wide, depth deep, 610 mm high
+
+  part right arm: a box, 140 mm wide
+    its right is width right of the left arm's left
+    its front, back, top and bottom are level with the left arm's
+
+  part backrest: a box, 170 mm deep, 880 mm high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its back and bottom are level with the left arm's
+
+  part seat: a box, 290 mm high
+    its left touches the left arm's right
+    its right touches the right arm's left
+    its back touches the backrest's front
+    its front is level with the left arm's front
+    its top is seat height above the left arm's bottom
+
+  part book pocket: a box, 35 mm wide, 250 mm deep, 210 mm high
+    its right touches the left arm's left
+    its front is 180 mm behind the left arm's front
+    its top is 70 mm below the left arm's top
+
+  must hold:
+    no parts float

@@ -1,9 +1,12 @@
 // A report as text.
 
 import { type Checked, type Report, sayBox, sayChanges, sayOverall } from "./check.ts";
+import { own } from "./engines/own.ts";
+import { type Angles, roundTurned, settled } from "./motion.ts";
 import type { Problem } from "./outline.ts";
+import type { Left } from "./read.ts";
 import { say } from "./units.ts";
-import { axes, endOf } from "./work.ts";
+import { axes, type Box, endOf } from "./work.ts";
 
 export const lines = (at: number[]): string => {
   const ls = [...new Set(at)].filter((l) => l > 0);
@@ -12,11 +15,17 @@ export const lines = (at: number[]): string => {
 export const problem = (p: Problem): string => `  - ${p.text}${lines(p.at)}`;
 const tried = (c: Checked): string => `  ${c.holds ? "yes" : "NO "}  ${c.text}${c.holds ? `   (${c.found})` : `: ${c.found}${lines([c.at])}`}`;
 
+/** How big a box is, and where. The front, bottom and left of it all, with every hinge at 0°, are at 0. */
+function where(b: Box, left: Left): string {
+  const first = endOf("left", left) === 0 ? "left" : "right";
+  return `${sayBox(b, "mm")}; ${axes.map((x, i) => `${say(b[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ")}`;
+}
+
 /** Is everything as the file says it is? */
 export const asSaid = (r: Report): boolean => r.verdict === "sound" && [...r.expected, ...r.refused].every((c) => c.holds);
 
-/** With `parts`, also how big each part is and where. */
-export function tell(r: Report, source: string, parts = false): string {
+/** With `parts`, also how big each part is and where. With `angles`, that is with the hinges turned so far. */
+export function tell(r: Report, source: string, parts = false, angles?: Angles): string {
   const out = [`${r.name}${r.changes.length ? `, ${sayChanges(r.changes)}` : ""}: ${r.verdict}`];
   if (r.problems.length) out.push("", "Problems", ...r.problems.map(problem));
   if (r.verdict === "contradiction") {
@@ -30,13 +39,20 @@ export function tell(r: Report, source: string, parts = false): string {
     out.push(`  overall: ${sayOverall(w, "mm")}`);
     if (r.mass) out.push(`  mass is ${say(r.mass, "kg")}`);
   }
-  if (w && r.model && parts) {
+  if (w && r.model && parts && angles && r.motion) {
+    const turns = r.motion.turns(angles);
+    const at = Object.entries(angles).map(([called, a]) => `${called} ${say(a, "°")}`).join(" and ");
+    const places = w.parts.map((p) => ({ name: p.part.name, solid: p.solid, turn: turns(p.part.name) }));
+    out.push("", `At ${at}`, `  overall: ${sayBox(roundTurned(places), "mm")}`);
+    for (const p of places) out.push(`  ${p.name}: ${where(roundTurned([p]), r.model.left)}${p.turn && !settled(p.solid, p.turn) ? "   (the box round it, as it is turned)" : ""}`);
+    for (const [i, a] of places.entries()) for (const b of places.slice(i + 1)) if (own.into(a, b)) out.push(`  ${a.name} and ${b.name} overlap here.`);
+  } else if (w && r.model && parts) {
     const first = endOf("left", r.model.left) === 0 ? "left" : "right";
     out.push("", `Parts, from the front, bottom and ${first} of it all`);
     for (const { part, box, cuts } of w.parts)
       for (const s of [{ shape: part, box }, ...cuts]) {
-        const at = axes.map((x, i) => `${say(s.box[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ");
-        out.push(`  ${s.shape.name}${s.shape === part ? "" : `, cut from ${part.name}`}: ${s.shape.ball ? `${say(s.box.x[1].sub(s.box.x[0]), "mm")} across` : sayBox(s.box, "mm")}; ${at}`);
+        const [long, at] = where(s.box, r.model.left).split("; ");
+        out.push(`  ${s.shape.name}${s.shape === part ? "" : `, cut from ${part.name}`}: ${s.shape.ball ? `${say(s.box.x[1].sub(s.box.x[0]), "mm")} across` : long}; ${at}`);
       }
   }
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
