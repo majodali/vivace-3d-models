@@ -2,7 +2,7 @@
 
 import type { Model, Overall, Pose, Rule } from "./build.ts";
 import { build } from "./build.ts";
-import type { Engine } from "./engines/engine.ts";
+import type { At, Engine } from "./engines/engine.ts";
 import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
 import { type Angles, type Motion, motionOf, roundTurned } from "./motion.ts";
@@ -10,8 +10,9 @@ import type { Problem } from "./outline.ts";
 import type { Change, Definition } from "./read.ts";
 import { axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
 import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, volume } from "./solids.ts";
+import { type Long, type Sweep, sweepOf, type Worst } from "./sweep.ts";
 import { type Unasked, unasked } from "./unasked.ts";
-import { type Amount, readAmount, say } from "./units.ts";
+import { type Amount, readAmount, say, small } from "./units.ts";
 import { along, type Box, endOf, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
 
 export interface Checked {
@@ -40,6 +41,9 @@ export interface Report {
   motion?: Motion;
   /** How many times two turned parts were looked at, and the second engine that looked at the same. */
   turned?: { looks: number; second?: string };
+  /** How many looks it took to search all angles. And what may have been missed, in mm: an overlap no deeper than `fine`,
+   *  and a least or a most that is worse by `close`. Each only if it was asked. */
+  searched?: { looks: number; fine?: number; close?: number };
   /** How many versions were tried over the ranges that sizes have, and which. */
   ranges?: { tried: number; how: string };
   volume?: Fraction;
@@ -73,6 +77,8 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   if (motion) problems.push(...motion.problems);
   const moves = !!motion && !motion.problems.length;
   let looks = 0; // at two turned parts
+  const searched: NonNullable<Report["searched"]> = { looks: 0 }; // to search all angles
+  let sweep: Sweep | undefined;
 
   // the solver is not trusted: every relation is tried on its answer
   for (const r of model.relations) {
@@ -109,7 +115,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   const expected = changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryRule(e, true) : tryOverall(e)));
   return {
-    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
+    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), ...(searched.looks ? { searched } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
     ...(ranges ? { ranges: { tried: ranges.tried, how: ranges.how } } : {}),
     verdict: problems.length ? "not sound" : "sound",
     expected,
@@ -134,16 +140,6 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     return is(s.value, s.unit, s.name);
   }
 
-  /** The angles that a pose stands for: the one it names, or each degree of what the hinge can do. */
-  function anglesOf(p: Pose): Fraction[] {
-    if (p.angle) return [p.angle];
-    const { from, to } = motion!.hinges.find((h) => h.called === p.called)!;
-    const steps = Math.max(20, Math.ceil(to.sub(from).toNumber()));
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const each = steps === 20 ? from.add(to.sub(from).mul(new Fraction(BigInt(i), 20n))) : from.add(Fraction.of(i));
-      return each.compare(to) > 0 ? to : each;
-    });
-  }
   /** Asks the tool's own engine, and the second one if there is one. Where they do not agree, one of them is wrong. */
   function ask(what: "into" | "between", a: string, b: string, turns: ReturnType<Motion["turns"]>, where: string): number {
     const [p, q] = [a, b].map((n) => ({ solid: solid(n), turn: turns(n) })) as [Parameters<Engine["into"]>[0], Parameters<Engine["into"]>[1]];
@@ -161,53 +157,150 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   function tryRule(r: Rule, rounded: boolean): Checked {
     if (!r.pose) return tryIt(r, rounded);
     if (!moves) return { text: r.text, at: r.at, holds: false, found: later };
-    const { called } = r.pose;
-    const angles = anglesOf(r.pose);
-    const all = angles.map((angle) => ({ angle, where: `at ${called} ${say(angle, "°")}`, angles: { [called]: angle } as Angles }));
-    const tried = `${all.length} angles from ${say(angles[0]!, "°")} to ${say(angles.at(-1)!, "°")}`;
-    const s = r.sentence;
     const base = { text: r.text, at: r.at, ...(r.because ? { because: r.because } : {}) };
-    if (s.form === "no overlap") {
-      const clashes = new Map<string, { a: string; b: string; at: number[]; deep: number }>();
-      let always = false;
-      for (const [i, x] of all.entries()) {
-        const turns = motion!.turns(x.angles);
-        for (const [k, { part: a }] of w.parts.entries())
-          for (const { part: b } of w.parts.slice(k + 1)) {
-            if (turns(a.name) === turns(b.name)) { // they go together, so they are as they were
-              if (!i && meeting(solid(a.name), solid(b.name)).shared.length) always = true;
-              continue;
-            }
-            const deep = ask("into", a.name, b.name, turns, capital(x.where));
-            if (!deep) continue;
-            const c = clashes.get(`${a.name}|${b.name}`) ?? { a: a.name, b: b.name, at: [], deep: 0 };
-            clashes.set(`${a.name}|${b.name}`, { ...c, at: [...c.at, i], deep: Math.max(c.deep, deep) });
-          }
-      }
-      if (!clashes.size && always) return { ...base, holds: false, found: already };
-      if (!clashes.size) return { ...base, holds: true, found: all.length > 1 ? `none do, at ${tried}` : "none do" };
-      const told = [...clashes.values()].map(({ a, b, at, deep }) => {
-        const [first, last] = [say(angles[at[0]!]!, "°"), say(angles[at.at(-1)!]!, "°")];
-        const unbroken = at.at(-1)! - at[0]! === at.length - 1;
-        return `${a} and ${b} overlap ${at.length < 2 ? `at ${called} ${first}` : unbroken ? `from ${called} ${first} to ${last}` : `at ${at.length} angles between ${called} ${first} and ${last}`}, by ${tell(deep)}${at.length < 2 ? "" : " at the worst"}`;
-      });
-      return { ...base, holds: false, found: `${told.slice(0, 3).join("; ")}${told.length > 3 ? `; and so do ${told.length - 3} more pairs` : ""}`, parts: [...clashes.values()].flatMap((c) => [c.a, c.b]) };
+    const { called, angle } = r.pose;
+    if (!angle) return { ...base, ...(r.sentence.form === "no overlap" ? overlapping(called) : throughout(r, rounded, called)) };
+    const pose = { where: `at ${called[0]} ${say(angle, "°")}`, angles: { [called[0]!]: angle } };
+    if (r.sentence.form !== "no overlap") return tryIt(r, rounded, pose);
+    const turns = motion!.turns(pose.angles);
+    let some = false;
+    const clashes = pairs().flatMap(([a, b]) => {
+      if (turns(a) === turns(b)) return (some ||= meeting(solid(a), solid(b)).shared.length > 0), [];
+      const deep = ask("into", a, b, turns, capital(pose.where));
+      return deep ? [{ a, b, text: `${a} and ${b} overlap ${pose.where}, by ${tell(deep)}` }] : [];
+    });
+    return { ...base, ...clashing(clashes, some, "none do") };
+  }
+
+  function pairs(): [string, string][] {
+    const all = w.parts.map((p) => p.part.name);
+    return all.flatMap((a, i) => all.slice(i + 1).map((b): [string, string] => [a, b]));
+  }
+  type Outcome = Pick<Checked, "holds" | "found" | "parts">;
+  /** `some`: two that are not moved against each other do, and it has been told. */
+  function clashing(clashes: { a: string; b: string; text: string }[], some: boolean, none: string): Outcome {
+    if (!clashes.length) return some ? { holds: false, found: already } : { holds: true, found: none };
+    const more = clashes.length - 3;
+    return { holds: false, found: `${clashes.slice(0, 3).map((c) => c.text).join("; ")}${more > 0 ? `; and so do ${more} more pairs` : ""}`, parts: clashes.flatMap((c) => [c.a, c.b]) };
+  }
+
+  /** Whether two parts overlap at any angles of these hinges, all of them together. */
+  function overlapping(called: string[]): Outcome {
+    let some = false;
+    const clashes = pairs().flatMap(([a, b]) => {
+      const worst = search().pair("deepest", a, b, called);
+      if (!worst) return (some ||= meeting(solid(a), solid(b)).shared.length > 0), [];
+      searched.looks += worst.looks;
+      searched.fine = search().fine;
+      const by = motion!.links(a, b).map((l) => l.called).filter((c) => called.includes(c));
+      const deep = second ? Math.max(worst.value, compared(a, b, by, worst)) : worst.value;
+      if (!deep) return worst.most === undefined ? [] : [{ a, b, text: `whether ${a} and ${b} overlap could not be settled in ${worst.looks} looks. If they do, it is by no more than ${tell(worst.most)}` }];
+      const sure = worst.most === undefined;
+      const how = sure ? `by ${tell(deep)} at the worst` : `by at least ${tell(deep)}`; // some of it was not looked at
+      if (by.length > 1) return [{ a, b, text: `${a} and ${b} overlap ${where(worst.at)}, ${how}` }];
+      const turning = by[0]!;
+      const span = spanned(turning, turned(worst.at)[turning]!, (at) => own.into(at(a), at(b)) > search().fine);
+      return [{ a, b, text: `${a} and ${b} overlap ${span ?? where(worst.at)}, ${how}` }];
+    });
+    return clashing(clashes, some, `none do, ${anywhere(called)}`);
+  }
+  /** The two engines, at each degree of one hinge, or at 40 angles of several, spread evenly. And at the worst, the first against the search. */
+  function compared(a: string, b: string, called: string[], worst: Worst): number {
+    const hinges = called.map((c) => motion!.hinges.find((h) => h.called === c)!);
+    const spots: Angles[] = hinges.length < 2 ? degrees(called[0]!).map((x) => ({ [called[0]!]: x }))
+      : Array.from({ length: 40 }, (_, i) => Object.fromEntries(hinges.map((h, n) => [h.called, h.from.add(h.to.sub(h.from).mul(new Fraction(BigInt((i * [23, 17, 11, 7][n % 4]! + n) % 40), 39n)))])));
+    const deep = Math.max(...spots.map((angles) => ask("into", a, b, motion!.turns(angles), capital(where(angles)))));
+    const there = worst.value ? own.into(...placed(a, b, turned(worst.at))) : 0;
+    if (deep > (worst.most ?? worst.value) + search().close * 2 || Math.abs(there - worst.value) > search().close)
+      problems.push({ text: `The search over all angles says that ${a} and ${b} overlap by ${tell(worst.value)} at the worst, and the tool's own engine finds ${tell(Math.max(deep, there))}. This is a fault in the tool.`, at: [] });
+    return deep > search().fine ? deep : 0;
+  }
+
+  /** A check of a distance, or of how big the whole is, where it is nearest to failing or fails worst. */
+  function throughout(r: Rule, rounded: boolean, called: string[]): Outcome {
+    const s = r.sentence as Extract<Sentence, { form: "away" | "compare" }>;
+    const least = s.how === "is at least" || s.how === "is more than";
+    const ways = s.how === "is" ? [false, true] : [least]; // to be the same everywhere is to be so at the least and at the most
+    const size = (t: Term, sign: 1 | -1): Long[] => (t.is === "overall" ? [[measures.indexOf(t.which) as 0, sign]] : []);
+    const tried = ways.map((least) => {
+      const sign = least ? -1 : 1;
+      const worst = s.form === "away" ? search().pair(least ? "nearest" : "farthest", s.a, s.b, called) : search().overall([...size(s.a, sign), ...size(s.b, -sign as 1 | -1)], called);
+      if (!worst) return { ...tryIt(r, rounded), least, short: 0, at: undefined };
+      searched.looks += worst.looks;
+      searched.close = search().close;
+      const at = worst.at;
+      return { ...tryIt(r, rounded, { where: where(at), angles: turned(at) }), least, at, short: Math.max(search().close, (worst.most ?? worst.value) - worst.value) };
+    });
+    const { holds, found, parts, at, short, least: low, over } = tried.find((t) => !t.holds) ?? tried[0]!;
+    if (!at) return { holds, found: `${found}, ${anywhere(called)}` };
+    const of = parts ? { parts } : {};
+    if (!holds) {
+      const span = called.length > 1 ? undefined : spanned(called[0]!, turned(at)[called[0]!]!, (_, angles) => !tryIt(r, rounded, { where: where(angles), angles }).holds);
+      return { holds, found: `${where(at)}, ${found}${span ? `, and it fails ${span}` : ""}`, ...of };
     }
-    const each = all.map((x) => ({ ...x, ...tryIt(r, rounded, x) }));
-    if (each.length < 2) return { ...base, holds: each[0]!.holds, found: each[0]!.found, ...(each[0]!.parts ? { parts: each[0]!.parts } : {}) };
-    // the angle at which it is nearest to failing, or fails worst
-    const least = "how" in s && (s.how === "is at least" || s.how === "is more than");
-    const failing = each.filter((x) => !x.holds);
-    const worst = (failing.length ? failing : each).reduce((a, b) => ((least ? b.value! < a.value! : b.value! > a.value!) ? b : a));
-    return { ...base, holds: !failing.length, found: `${worst.where}, ${worst.found}${failing.length ? `, and it fails at ${failing.length} of ${tried}` : `, which is the ${least ? "least" : "most"} of ${tried}`}`, ...(worst.parts ? { parts: worst.parts } : {}) };
+    // it is known to be the worst only to so much, and that may be more than there is to spare
+    if (short > search().close && over !== undefined && Math.abs(over) < short) return { holds: false, found: `this could not be settled: ${where(at)}, ${found}, and it may be ${low ? "less" : "more"} by up to ${tell(short)} somewhere else`, ...of };
+    return { holds, found: `${where(at)}, ${found}, which is the ${low ? "least" : "most"} ${anywhere(called)}${short > search().close ? `, to within ${tell(short)}` : ""}`, ...of };
+  }
+
+  function search(): Sweep { return (sweep ??= sweepOf(w, motion!)); }
+  /** "from left angle 90.1° to 110°": where one hinge makes something so, that is so at `worst`. It is so at both of these angles, and tried at each
+   *  degree between. */
+  function spanned(called: string, worst: Fraction, so: (at: (n: string) => At, angles: Angles) => boolean): string | undefined {
+    const is = (x: Fraction) => { const angles = { [called]: x }; const turns = motion!.turns(angles); return so((n) => ({ solid: solid(n), turn: turns(n) }), angles); };
+    const tenths = (from: Fraction, to: Fraction) => Array.from({ length: 9 }, (_, i) => from.add(to.sub(from).mul(new Fraction(BigInt(i + 1), 10n))));
+    let all = degrees(called);
+    const next = all.findIndex((x) => x.compare(worst) >= 0);
+    // it may be so only between two of the degrees
+    if (all[next]!.compare(worst)) all = [...all.slice(0, next), ...tenths(all[next - 1]!, all[next]!), ...all.slice(next)];
+    const yes = all.map(is);
+    const [first, last] = [yes.indexOf(true), yes.lastIndexOf(true)];
+    if (first < 0) return undefined;
+    /** The furthest tenth on the way to where it is not so. */
+    const edge = (from: Fraction, to: Fraction | undefined) => {
+      if (to && to.sub(from).abs().toNumber() * 9 > all[all.length - 1]!.sub(all[0]!).toNumber() / degrees(called).length)
+        for (const x of tenths(from, to)) if (is(x)) from = x; else break;
+      return from;
+    };
+    const [from, to] = [edge(all[first]!, all[first - 1]), edge(all[last]!, all[last + 1])];
+    if (!from.compare(to)) return `at ${called} ${say(from, "°")}`;
+    return `${yes.slice(first, last + 1).every((y) => y) ? "from" : "now and then from"} ${called} ${say(from, "°")} to ${say(to, "°")}`;
+  }
+  /** Each whole degree that a hinge can be at, and its ends. Of less than 20 degrees, 21 angles. */
+  function degrees(called: string): Fraction[] {
+    const { from, to } = motion!.hinges.find((h) => h.called === called)!;
+    const steps = Math.max(20, Math.ceil(to.sub(from).toNumber()));
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const each = steps === 20 ? from.add(to.sub(from).mul(new Fraction(BigInt(i), 20n))) : from.add(Fraction.of(i));
+      return each.compare(to) > 0 ? to : each;
+    });
+  }
+  function turned(at: Record<string, number>): Angles {
+    return Object.fromEntries(Object.entries(at).map(([n, a]) => [n, new Fraction(BigInt(Math.round(a * 1e8)), 100_000_000n)]));
+  }
+  /** "at angle 2 180°, with the rest at 0°" */
+  function where(at: Record<string, number> | Angles): string {
+    const all = Object.entries(at).map(([n, a]): [string, Fraction] => [n, typeof a === "number" ? turned({ [n]: a })[n]! : a]);
+    const some = all.filter(([, a]) => !a.isZero());
+    if (all.length < 2 || some.length === all.length) return `at ${listed(all.map(([n, a]) => `${n} ${say(a, "°")}`))}`;
+    return some.length ? `at ${listed(some.map(([n, a]) => `${n} ${say(a, "°")}`))}, with ${all.length - some.length > 1 ? "the rest" : all.find(([, a]) => a.isZero())![0]} at 0°` : `with ${all.length > 2 ? "all" : "both"} at 0°`;
+  }
+  function anywhere(called: string[]): string {
+    const each = called.map((c) => { const h = motion!.hinges.find((x) => x.called === c)!; return `from ${say(h.from, "°")} to ${say(h.to, "°")}`; });
+    return called.length > 1 ? `with ${listed(called.map((c, i) => `${c} anywhere ${each[i]}`))}` : `at any angle ${each[0]}`;
+  }
+  function placed(a: string, b: string, angles: Angles): [At, At] {
+    const turns = motion!.turns(angles);
+    return [a, b].map((n) => ({ solid: solid(n), turn: turns(n) })) as [At, At];
   }
   /** A depth or a distance that is not exact. */
   function tell(mm: number): string {
+    if (mm > 0 && mm < 0.0005) return `about ${small(mm)}`; // and not 0 mm
     return say(new Fraction(BigInt(Math.round(mm * 1e6)), 1000000n), "mm");
   }
 
   /** `rounded`: right to the digits written, as under "expect:". */
-  function tryIt(r: Rule, rounded: boolean, pose?: { where: string; angles: Angles }): Checked & { value?: number } {
+  function tryIt(r: Rule, rounded: boolean, pose?: { where: string; angles: Angles }): Checked & { over?: number } {
     const s = r.sentence;
     const done = (holds: boolean, found: string, parts?: string[]): Checked => ({ text: r.text, at: r.at, holds, found, ...(r.because ? { because: r.because } : {}), ...(parts ? { parts } : {}) });
     const turns = pose && motion!.turns(pose.angles);
@@ -230,7 +323,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
         const a = term(s.a, overall);
         if (!a || !limit) return done(false, `there is no mass, as ${model!.parts.find((p) => !p.madeOf)!.name} is not made of anything`);
         const holds = holding(s.how, a.value.compare(limit.value), a.value.sub(limit.value).abs().compare(within) <= 0);
-        return { ...done(holds, `${a.name || "it"} is ${tell(a.value, a.unit)}${holds ? "" : asked(s.how)}`), value: a.value.toNumber() };
+        return { ...done(holds, `${a.name || "it"} is ${tell(a.value, a.unit)}${holds ? "" : asked(s.how)}`), over: a.value.sub(limit.value).toNumber() };
       }
       case "long": {
         const all = (s.of ? [s.of] : w.parts.map((p) => p.part.name)).map((name) => {
@@ -249,7 +342,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
           const mm = ask("between", s.a, s.b, turns, capital(pose!.where));
           const by = new Fraction(BigInt(Math.round(mm * 1e9)), 1000000000n); // 9 places are enough for what is only known to about 15 digits
           const holds = holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0);
-          return { ...done(holds, `${s.a} is ${tell(by)} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]), value: mm };
+          return { ...done(holds, `${s.a} is ${tell(by)} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]), over: by.sub(limit!.value).toNumber() };
         }
         const d = distance(solid(s.a), solid(s.b));
         const near = compareDistance(d, limit!.value.sub(within)) >= 0 && compareDistance(d, limit!.value.add(within)) <= 0;
@@ -309,9 +402,13 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   function tryOverall(o: Overall): Checked {
     const said = [o.wide, o.deep, o.high].map((t) => term(t)!);
     if (o.pose && !moves) return { text: o.text, at: o.at, holds: false, found: later };
-    const boxes = o.pose ? anglesOf(o.pose).map((a) => roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: motion!.turns({ [o.pose!.called]: a })(p.part.name) })))) : [w.overall];
-    const bad = boxes.find((b) => !longs(b).every((l, i) => l.sub(said[i]!.value).abs().compare(said[i]!.within) <= 0));
-    return { text: o.text, at: o.at, holds: !bad, found: `it is ${sayBox(bad ?? boxes[0]!, said[0]!.unit)}` };
+    const box = (angles: Angles) => { const turns = motion!.turns(angles); return roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: turns(p.part.name) }))); };
+    const { called, angle } = o.pose ?? {};
+    const spots = !called ? [{ at: "", box: w.overall }] : angle ? [{ at: "", box: box({ [called[0]!]: angle }) }]
+      : ([0, 1, 2] as const).flatMap((axis) => ([1, -1] as const).map((sign) => { const x = search().overall([[axis, sign]], called); searched.looks += x.looks; searched.close = search().close; return { at: ` ${where(x.at)}`, box: box(turned(x.at)) }; }));
+    const bad = spots.find((b) => !longs(b.box).every((l, i) => l.sub(said[i]!.value).abs().compare(said[i]!.within) <= 0));
+    const told = bad ?? spots[0]!;
+    return { text: o.text, at: o.at, holds: !bad, found: `it is ${sayBox(told.box, said[0]!.unit)}${told.at}` };
   }
 
   /** Is there something of each where they are to touch? */

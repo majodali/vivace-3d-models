@@ -187,3 +187,15 @@ ambiguity may arise." So `its front and back are 6 mm inside the tray's front an
 *Read as:* only with the same sides in the same order on both ends, as `are level with` has it. Otherwise it is not clear which
 goes with which, and it is refused. The sentences that a person may read otherwise than the tool are listed in
 [model.md, section 9](model.md#9-open-questions).
+
+## G22. Movement is looked at without steps, and with all hinges at once
+
+"Ideally checking movement would involve generating a sweep volume and looking for collisions that way. Is that doable?"
+Both that and a search by halving were tried ([findings.md, F19](findings.md)). "Build the search."
+
+- `at every lid angle` is every angle, and not each whole degree.
+- `no parts overlap, at every left angle and right angle` is every combination of the two, with any other hinge at 0°.
+- "Not looked at" asks for all hinges together, as one line.
+
+*Built so, open to correction:* "every" is said once, and the last name has "and" before it. A name that is said twice, or an angle
+that is given for one of several, is refused with the sentence to write. What cannot be settled does not hold.

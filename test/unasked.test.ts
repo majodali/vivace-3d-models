@@ -18,24 +18,26 @@ const asking = (...lines: string[]) => cabinet.replace("    no parts float\n", l
 
 test("a cabinet whose doors were not looked at as they turn", () => {
   const { r, first, looks } = of(cabinet);
-  assert.equal(first, "Wall cabinet: sound, but 3 things were not looked at");
-  assert.deepEqual(looks, [
-    "whether parts overlap as left angle goes from 0° to 110°", "whether parts overlap as right angle goes from 0° to 110°",
-    "whether parts overlap with more than one hinge turned"]);
+  assert.equal(first, "Wall cabinet: sound, but 1 thing was not looked at");
+  assert.deepEqual(looks, ["whether parts overlap as left angle and right angle turn, alone or together"]);
   assert.deepEqual(r.unasked!.limits, [
     { what: "width and shelves at other values than those written", ask: "give one a range" },
     { what: "whether the size of a part and the distance between parts are as you want", ask: "give a limit" }]);
   assert.ok(asSaid(r));
 });
 
-test("asked at one angle, the others are still not looked at", () => {
-  const { looks } = of(asking("no parts float", "no parts overlap, at left angle 90°"));
-  assert.equal(looks[0], "whether parts overlap as left angle goes from 0° to 110°, other than at 90°");
+test("asked at one angle, or of each hinge alone, the rest is still not looked at", () => {
+  const both = "whether parts overlap as left angle and right angle turn";
+  assert.equal(of(asking("no parts float", "no parts overlap, at left angle 90°")).looks[0], `${both}, alone or together`);
+  assert.equal(of(asking("no parts float", "no parts overlap, at every left angle")).looks[0], `${both}, alone or together`);
+  assert.equal(of(asking("no parts float", "no parts overlap, at every left angle", "no parts overlap, at every right angle")).looks[0], `${both} together`);
+  const keepsake = readFileSync(new URL("../examples/keepsake-box.3d", import.meta.url), "utf8");
+  assert.equal(of(keepsake.replace("at every lid angle", "at lid angle 90°")).looks[0], "whether parts overlap as lid angle goes from 0° to 100°, other than at 90°");
 });
 
 test("what it says to ask can be asked, word for word, and is then no longer told", () => {
   const { asks } = of(cabinet.replace("    no parts float\n", "    space is more than 0 mm\n"));
-  assert.deepEqual(asks, ["no parts overlap, at every left angle", "no parts overlap, at every right angle", "no parts float"]);
+  assert.deepEqual(asks, ["no parts overlap, at every left angle and right angle", "no parts float"]);
   const all = of(asking(...asks));
   assert.deepEqual(all.asks, []);
   assert.equal(all.first, "Wall cabinet: not sound"); // the doors go into the body

@@ -170,8 +170,10 @@ meet one.
 
 **At an angle.** `no parts overlap`, `A is at least 5 mm from B` and the overall size can be asked
 `at lid angle 90°` or `at every lid angle`, before the sentence or after it, with a comma. "Every" is
-each degree from one end to the other, or 21 angles if there are fewer than 20 degrees. The result says how many were
-tried. The other hinges are at 0°. Unless it is asked, nothing is looked at but 0°, and the result says so.
+every angle from one end to the other, with none left out. `at every left angle and right angle` is every
+combination of the two, and so on for more: `at every lean, bend and tilt`. Hinges that are not named are at 0°. Several hinges
+at angles that are given are not read here, and `--at` does that. Unless it is asked, nothing is looked at but 0°, and the
+result says so.
 
 **What stands in a cut** touches its sides from within: `its bottom touches the hollow's bottom`.
 
@@ -212,9 +214,18 @@ same as OpenCascade gives for models built by hand
 computed with numbers of about 15 digits, and two parts overlap if one goes into the other by more
 than a billionth of their size. How far is the shortest way out again. For a body with cuts, that is
 of its deepest piece, so the way out can be longer. `check` puts each of these questions to a second engine as well, Manifold,
-and tells if the two do not agree. The page does not. Both have been tried against OpenCascade,
+and tells if the two do not agree. The page does not. Of a check at every angle it is asked at each whole degree of one hinge, or at
+40 combinations of several, spread out. Both have been tried against OpenCascade,
 on the Keepsake box and on 60 pairs of solids turned at random
 ([test/turned.test.ts](../test/turned.test.ts)).
+
+**At every angle.** All the angles are taken at once. From how things are in the middle of them, and how far a corner can be carried
+from there, follows a bound that nothing goes beyond. If that is not enough to say that two parts stay clear, the angles are halved, and
+each half is looked at. So nothing falls between two steps. Only an overlap of less than a millionth of the model's size can be missed,
+and the result says how much that is. One hinge is told with where it goes wrong, `from left angle 90.1° to 110°`, to a tenth of
+a degree. Several are told with one combination, the worst. If the worst depth is not certain, it is `by at least` so much. What cannot be
+settled in 100,000 looks at pairs of boxes does not hold, and is told as that. A least distance, a most and the overall size are found in
+the same way ([test/sweep.test.ts](../test/sweep.test.ts)).
 
 Where the whole model stands is not asked. Its front, bottom and left (or right, for
 `its own`) are put at 0.

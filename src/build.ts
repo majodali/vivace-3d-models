@@ -4,7 +4,7 @@
 import type { Fraction } from "./fraction.ts";
 import { meant, type Problem, told } from "./outline.ts";
 import { type Change, type Definition, type Dimension, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, wholeNumber } from "./read.ts";
-import { type Names, readSentence, type Sentence, spokenOf, type Term } from "./sentence.ts";
+import { listed, type Names, readSentence, type Sentence, spokenOf, type Term } from "./sentence.ts";
 import { type Amount, isA, type Kind, readAmount, say } from "./units.ts";
 
 export interface Size extends SizeLine { changed: boolean }
@@ -12,7 +12,8 @@ export interface Shape { name: string; at: number; ball: boolean; dimensions: { 
 export interface Part extends Shape { madeOf?: Material; cuts: Shape[]; joint?: Joint }
 export interface Joint { to: string; at: number; hinge?: Hinge }
 /** With a hinge at one angle, or with no angle, at every one that it can have. */
-export interface Pose { called: string; angle?: Fraction }
+/** One hinge at an angle, or every angle of all those that are named. */
+export interface Pose { called: string[]; angle?: Fraction }
 export interface Rule { sentence: Sentence; text: string; at: number; because?: string; pose?: Pose }
 export interface Overall { wide: Term; deep: Term; high: Term; text: string; at: number; pose?: Pose }
 
@@ -161,21 +162,43 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     });
   }
 
-  /** Takes "at lid angle 90°" or "at every lid angle" off the start or the end of a sentence. */
+  /** Takes "at lid angle 90°" or "at every lid angle" off the start or the end of a sentence. After "every" there can be several. */
   function posed(text: string): { text: string; pose?: Pose; no?: string } {
-    const before = /^at (every )?(.+?), (.+)$/.exec(text);
-    const after = before ? null : /^(.+), at (every )?(.+)$/.exec(text);
-    if (!before && !after) return { text };
-    const [every, what, rest] = before ? [before[1], before[2]!, before[3]!] : [after![2], after![3]!, after![1]!];
-    const [, called, written] = /^(.+?) (\S+(?:°| degrees))$/.exec(what) ?? [undefined, what];
     const hinges = parts.flatMap((p) => p.joint?.hinge ?? []);
-    const hinge = hinges.find((h) => h.called === called);
-    if (!hinge) return { text, no: hinges.length ? `There is no hinge angle called "${called}".${meant(called!, hinges.map((h) => h.called)) || ` There is ${hinges.map((h) => h.called).join(", ")}.`}` : `"at ${every ?? ""}${what}" needs a hinge whose angle is called that, and nothing here is hinged.` };
-    if (every) return written ? { text, no: `Say "at every ${called}" or "at ${called} ${written}", and not both.` } : { text: rest, pose: { called: called! } };
+    const has = (n: string) => hinges.some((h) => h.called === n);
+    const list = (t: string) => t.split(/,? and |, /);
+    let [every, what, rest] = ["", "", ""];
+    const before = /^at (every )?(.+?), (.+)$/.exec(text);
+    if (before) {
+      [every, what, rest] = [before[1] ?? "", before[2]!, before[3]!];
+      // "at every lean, bend and tilt, ...": the names go on for as long as they are names
+      const ws = `${what}, ${rest}`.split(", ");
+      if (every) for (let n = ws.length - 1; n > 0; n--) if (list(ws.slice(0, n).join(", ")).every(has)) { [what, rest] = [ws.slice(0, n).join(", "), ws.slice(n).join(", ")]; break; }
+    } else {
+      const after = /^(.+), at (every )?(.+)$/.exec(text);
+      if (!after) return { text };
+      [rest, every, what] = [after[1]!, after[2] ?? "", after[3]!];
+    }
+    const no = (no: string) => ({ text, no });
+    if (!hinges.length) return no(`"at ${every}${what}" needs a hinge whose angle is called that, and nothing here is hinged.`);
+    const names = list(what);
+    const angled = names.map((n) => /^(.+?) (\S+(?:°| degrees))$/.exec(n));
+    if (names.length > 1 && angled.some((a) => a)) return no(`This version tests one hinge at an angle that is given, as in "at ${hinges[0]!.called} 90°", or every angle of several, as in "at every ${listed(hinges.slice(0, 2).map((h) => h.called))}".`);
+    if (names.length > 1 && !every) return no(`This does not say at which angles. Say "at every ${listed(names)}".`);
+    const again = names.find((n) => n.startsWith("every "));
+    if (again) return no(`"every" is said once, for all of them: "at every ${listed(names.map((n) => n.replace(/^every /, "")))}".`);
+    const [, called, written] = angled[0] ?? [undefined, names[0]!];
+    const strange = [called!, ...names.slice(1)].find((n) => !has(n));
+    if (strange) return no(`There is no hinge angle called "${strange}".${meant(strange, hinges.map((h) => h.called)) || ` There is ${hinges.map((h) => h.called).join(", ")}.`}`);
+    const twice = names.find((n, i) => names.indexOf(n) !== i);
+    if (twice) return no(`${twice} is said twice.`);
+    if (names.length > 1 && !what.includes(" and ")) return no(`"${what}" needs "and" before the last: "at every ${listed(names)}".`);
+    if (every) return written ? no(`Say "at every ${called}" or "at ${called} ${written}", and not both.`) : { text: rest, pose: { called: names } };
     const angle = written && readAmount(written.split(" "));
-    if (!angle) return { text, no: `This does not say at which angle. Say "at ${called} 90°", or "at every ${called}".` };
-    if (angle.value.compare(hinge.from) < 0 || angle.value.compare(hinge.to) > 0) return { text, no: `${called} goes from ${say(hinge.from, "°")} to ${say(hinge.to, "°")}, so it is never ${say(angle.value, "°")}.` };
-    return { text: rest, pose: { called: called!, angle: angle.value } };
+    if (!angle) return no(`This does not say at which angle. Say "at ${called} 90°", or "at every ${called}".`);
+    const hinge = hinges.find((h) => h.called === called)!;
+    if (angle.value.compare(hinge.from) < 0 || angle.value.compare(hinge.to) > 0) return no(`${called} goes from ${say(hinge.from, "°")} to ${say(hinge.to, "°")}, so it is never ${say(angle.value, "°")}.`);
+    return { text: rest, pose: { called: [called!], angle: angle.value } };
   }
 
   /** What is a sentence and still makes no sense where it stands. */

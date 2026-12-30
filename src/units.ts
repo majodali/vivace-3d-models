@@ -48,3 +48,5 @@ export function say(value: Fraction, unit: string): string {
 export const isA: Record<Kind, string> = {
   length: "a length", volume: "a volume", mass: "a mass", density: "a density", angle: "an angle", count: "a count",
 };
+/** A length that only has to be roughly right, to one digit: "0.0002 mm". */
+export const small = (mm: number): string => `${mm.toFixed(Math.max(0, Math.ceil(-Math.log10(mm))))} mm`;

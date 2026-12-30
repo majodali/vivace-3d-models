@@ -75,7 +75,8 @@ export const reserved = new Set<string>([
   "above", "below", "behind", "centred", "from", "to", "for", "last", "mass", "overall", "with", "each", "every", "at",
 ]);
 
-const listed = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+/** All of them, however many. */
+export const listed = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** How far a reading got before it failed: the furthest one is the one worth telling. */
 class Notes {

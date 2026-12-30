@@ -1,13 +1,13 @@
 // What was not looked at, because the model does not ask for it (G18, G20). It changes no verdict.
 
 import type { Model } from "./build.ts";
-import type { Term } from "./sentence.ts";
+import { listed as allOf, type Term } from "./sentence.ts";
 import { say } from "./units.ts";
 import { listed } from "./work.ts";
 
 export interface Unasked {
-  /** What can only be so or not, and how to ask for it, if this version can be asked. */
-  looks: { what: string; ask?: string }[];
+  /** What can only be so or not, and how to ask for it. */
+  looks: { what: string; ask: string }[];
   /** What needs a number, which only the author can give. */
   limits: { what: string; ask: string }[];
 }
@@ -19,13 +19,18 @@ export function unasked(m: Model): Unasked {
   const looks: Unasked["looks"] = [];
 
   const hinges = m.parts.flatMap((p) => (p.joint?.hinge ? [p.joint.hinge] : []));
-  for (const h of hinges) {
-    const asked = said.flatMap((r) => (r.sentence.form === "no overlap" && r.pose?.called === h.called ? [r.pose] : []));
-    if (asked.some((p) => !p.angle)) continue;
-    const but = asked.length ? `, other than at ${listed(asked.map((p) => say(p.angle!, "°")))}` : "";
-    looks.push({ what: `whether parts overlap as ${h.called} goes from ${say(h.from, "°")} to ${say(h.to, "°")}${but}`, ask: `no parts overlap, at every ${h.called}` });
+  const poses = said.flatMap((r) => (r.sentence.form === "no overlap" && r.pose ? [r.pose] : []));
+  const every = poses.filter((p) => !p.angle).map((p) => p.called);
+  if (hinges.length && !every.some((names) => hinges.every((h) => names.includes(h.called)))) {
+    const names = hinges.map((h) => h.called);
+    const [one] = hinges;
+    const at = poses.flatMap((p) => (p.angle ? [say(p.angle, "°")] : []));
+    looks.push({
+      what: hinges.length < 2 ? `whether parts overlap as ${one!.called} goes from ${say(one!.from, "°")} to ${say(one!.to, "°")}${at.length ? `, other than at ${listed(at)}` : ""}`
+        : `whether parts overlap as ${listed(names)} turn${names.every((n) => every.some((e) => e.includes(n))) ? " together" : ", alone or together"}`,
+      ask: `no parts overlap, at every ${allOf(names)}`,
+    });
   }
-  if (hinges.length > 1) looks.push({ what: "whether parts overlap with more than one hinge turned" });
   if (m.parts.length > 1 && !forms.has("no float")) looks.push({ what: "whether any part floats", ask: "no parts float" });
 
   const fixed = m.sizes.filter((s) => s.given && !s.range).map((s) => s.name);

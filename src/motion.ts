@@ -5,17 +5,21 @@ import type { Model } from "./build.ts";
 import { Fraction } from "./fraction.ts";
 import type { Problem } from "./outline.ts";
 import { axisOf } from "./sentence.ts";
-import { axes, type Box, pieces, round, type Solid } from "./solids.ts";
+import { axes, type Box, pieces, placed, round, type Solid } from "./solids.ts";
 import { endOf, type Worked } from "./work.ts";
 
 /** Each point p goes to m p + t. */
 export interface Turn { m: Fraction[][]; t: Fraction[] }
 export interface Hinged { called: string; part: string; from: Fraction; to: Fraction; at: number }
+/** A hinge in numbers: it turns by the right hand about direction k through o, or against it. */
+export interface Link { called: string; k: 0 | 1 | 2; o: [number, number, number]; sign: 1 | -1 }
 /** How far each hinge has turned, in degrees. One that is not named is at 0. */
 export type Angles = Record<string, Fraction>;
 export interface Motion {
   hinges: Hinged[];
   problems: Problem[];
+  /** The hinges that move one part as seen from another, those nearest the other first. Without the other, as seen from what stays. */
+  links(part: string, from?: string): Link[];
   /** Where a part has gone to. Two parts that go together are given the same turn, and one that stays is given none. */
   turns(angles: Angles): (part: string) => Turn | undefined;
 }
@@ -47,6 +51,19 @@ export function motionOf(m: Model, w: Worked): Motion {
   return {
     problems,
     hinges: m.parts.flatMap((p) => (p.joint?.hinge ? [{ called: p.joint.hinge.called, part: p.name, from: p.joint.hinge.from, to: p.joint.hinge.to, at: p.joint.at }] : [])),
+    links(part, from) {
+      // from a part to what stays, nearest first
+      const down = (n: string): string[] => { const to = m.parts.find((p) => p.name === n)!.joint?.to; return to ? [n, ...down(to)] : [n]; };
+      const [a, b] = [from ? down(from) : [], down(part)];
+      const link = (n: string, against: boolean): Link[] => {
+        const h = about.get(n);
+        if (!h) return [];
+        const sign = (h.sign.sign() < 0) !== against ? -1 : 1;
+        return [{ called: m.parts.find((p) => p.name === n)!.joint!.hinge!.called, k: h.k as Link["k"], o: h.o.map((x) => x.toNumber()) as Link["o"], sign }];
+      };
+      // what both stand on moves both, and is not seen
+      return [...a.filter((n) => !b.includes(n)).flatMap((n) => link(n, true)), ...b.filter((n) => !a.includes(n)).toReversed().flatMap((n) => link(n, false))];
+    },
     turns(angles) {
       const known = new Map<string, Turn | undefined>();
       const turn = (n: string): Turn | undefined => {
@@ -103,7 +120,7 @@ const ballAt = (b: Box, t: Turn): Box => {
 export function settled(s: Solid, t: Turn | undefined): Solid | undefined {
   if (!t) return s;
   if (s.ball) return { box: ballAt(s.box, t), ball: true, cuts: [] };
-  return quarter(t) ? { box: moved(s.box, t), ball: false, cuts: s.cuts.map((c) => moved(c, t)) } : undefined;
+  return quarter(t) ? placed(s, (b) => moved(b, t)) : undefined;
 }
 /** The box round some solids, each turned. */
 export function roundTurned(all: { solid: Solid; turn: Turn | undefined }[]): Box {

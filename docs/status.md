@@ -13,20 +13,14 @@
 | 5. Checks a model can ask for (G17 to G19) | **Done, for review.** Nothing floats, limits on measures and on places, the range of a size |
 | 6. Prototype, slice 2: the Keepsake box | **Done, for review.** Cuts, a ball, a hinge, checks at every angle, a second engine, and a page in which the lid opens |
 | 7. Second comparison, on cuts, joints and other people's models | **Done.** The larger model does as well with either. The smaller one found all faults in motion with ours, and one of six with CadQuery. Most finished files of ours do not tell of those faults ([results](../trials/comparison-2/results.md)) |
-| 8. Larger solver, exports, links | Not started |
+| 8. Movement without steps (G22) | **Done, for review.** `at every` leaves no angle out, and takes several hinges together |
+| 9. Larger solver, exports, links | Not started |
 
 The prototype reads boxes, boxes cut from boxes, balls, relations along the three directions, and
 hinges. It has its own exact solver and its own geometry for these shapes. Manifold gives a second
 opinion on what is turned, and OpenCascade is used to test both.
 
 ## For the maintainer
-
-**Asked:** should movement be looked at without steps and with all hinges at once? *Recommended:* yes, by
-the search in [findings.md, F19](findings.md), which has been tried and is not in the tool yet.
-
-1. `no parts overlap, at every lid angle` would then mean every angle, and not each whole degree. No new words are needed.
-2. For several hinges together a sentence is needed. *Recommended:* `no parts overlap, at every left angle and right angle`,
-   as one builder wrote unasked. With one name it stays as it is, the others at 0°.
 
 **Chosen while building, open to correction:**
 
@@ -43,7 +37,8 @@ the search in [findings.md, F19](findings.md), which has been tried and is not i
 - What goes along with what is said once for each part, and a part placed against one that moves has
   to say it. Otherwise a knob would stay in the air when the lid opens, and nothing would say so.
 - What stands in a cut touches its sides from within: a tray's bottom touches the hollow's bottom.
-- `at every lid angle` tries each whole degree. What happens only between two of them is missed.
+- Of several hinges a collision is told with one combination, the worst, and not with all the angles where it happens.
+- What could not be settled does not hold. That has come up only where two parts of a random chain just touch.
 - What was not looked at is told and counted, and changes no verdict (G20). Whether anything floats counts
   as one thing, so nearly every model has something there until it asks.
 - At an angle, only overlap, distance and overall size can be asked. Which way a turned side faces
@@ -69,13 +64,13 @@ the search in [findings.md, F19](findings.md), which has been tried and is not i
 - The first cylinder that is cut or turned needs a full engine, in the page as well
   ([findings.md, F13](findings.md)).
 - `cut` is the only construction that is read. `add`, `keep within` and `round` are not.
-
-- Hinges are tried one at a time. For several together there is only `--at`, one state at a time.
+- Several hinges at given angles are asked with `--at`, and not in a sentence. One that drives another cannot be said.
+- Each version within a range is searched anew. A screen with three hinges and two ranges, 26 versions, takes 2 s, in the page too when its text
+  is changed.
 - No pattern over two counts, such as bays and shelves. No `may overlap:` yet, though [model.md](model.md) has it.
 
 ## Next
 
-1. Movement without steps, if so ruled.
-2. Slice 3. *Recommended:* the Shelf bracket, with cylinders, rounding and allowances. It is the
+1. Slice 3. *Recommended:* the Shelf bracket, with cylinders, rounding and allowances. It is the
    first that needs a full engine, and the first for CAD/CAM. The Desk lamp, with its chain of joints and a pose
    that is solved, would follow.

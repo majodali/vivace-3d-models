@@ -50,6 +50,13 @@ export function pieces(s: Solid): Box[] {
   return ps;
 }
 
+/** It goes along with its pieces, so that how deep something is in it does not depend on how it would be cut up there. */
+export function placed(s: Solid, move: (b: Box) => Box): Solid {
+  const to: Solid = { box: move(s.box), ball: s.ball, cuts: s.cuts.map(move) };
+  known.set(to, pieces(s).map(move));
+  return to;
+}
+
 export function volume(s: Solid): Fraction {
   if (s.ball) return square(radius(s)).mul(radius(s)).mul(Fraction.pi).mul(new Fraction(4n, 3n));
   return pieces(s).map((b) => longs(b).reduce((a, l) => a.mul(l))).reduce((a, v) => a.add(v), Fraction.zero);

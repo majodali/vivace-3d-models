@@ -74,7 +74,7 @@ function work(): void {
   const not = report.unasked;
   $("unasked").hidden = !not;
   const told = (what: string, ask: string) => el("li", {}, `${what} `, el("span", { className: "soft", textContent: `(${ask})` }));
-  $("looks").replaceChildren(...(not?.looks ?? []).map((l) => told(l.what, l.ask ? `ask: ${l.ask}` : "cannot be asked for yet")),
+  $("looks").replaceChildren(...(not?.looks ?? []).map((l) => told(l.what, `ask: ${l.ask}`)),
     ...(not?.limits.length ? [el("li", { className: "soft", textContent: `${not.looks.length ? "Nor this, as it" : "This"} needs a number from you:` })] : []), ...(not?.limits ?? []).map((l) => told(l.what, l.ask)));
   $("not").textContent = report.verdict === "sound" && not ? notLookedAt(not) : "";
   if (report.worked) list("checks", report.mustHold, "The text asks nothing.");

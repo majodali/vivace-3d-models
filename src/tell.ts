@@ -6,7 +6,7 @@ import { type Angles, roundTurned, settled } from "./motion.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
 import { notLookedAt } from "./unasked.ts";
-import { say } from "./units.ts";
+import { say, small } from "./units.ts";
 import { axes, type Box, endOf } from "./work.ts";
 
 export const lines = (at: number[]): string => {
@@ -63,7 +63,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
   if (r.expected.length) out.push("", "Expected", ...r.expected.map(tried));
   if (r.refused.length) out.push("", "To be refused", ...r.refused.map(tried));
-  if (r.unasked?.looks.length) out.push("", "Not looked at, as nothing asks for it", ...r.unasked.looks.map((l) => `  ${l.what}${l.ask ? `   (ask: ${l.ask})` : "   (cannot be asked for yet)"}`));
+  if (r.unasked?.looks.length) out.push("", "Not looked at, as nothing asks for it", ...r.unasked.looks.map((l) => `  ${l.what}   (ask: ${l.ask})`));
   if (r.unasked?.limits.length) out.push("", `${r.unasked.looks.length ? "Nor this, as it" : "Not looked at, as it"} needs a number from you`, ...r.unasked.limits.map((l) => `  ${l.what}   (${l.ask})`));
   if (w && r.model) {
     const n = r.model.parts.length;
@@ -71,6 +71,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
       `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
       `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap${r.motion?.hinges.length ? ", with every hinge at 0°" : ""}.` : "There is one part, so nothing can overlap."}`,
       ...(r.turned ? [`  Turned parts were looked at ${r.turned.looks} times, with numbers of about 15 digits.${r.turned.second ? ` ${r.turned.second}, which shares no code with this, looked at the same and agrees.` : ""}`] : []),
+      ...(r.searched ? [`  "Every" is every angle there is, and of several hinges every combination. It took ${r.searched.looks} looks.${r.searched.fine ? ` Only an overlap of less than ${small(r.searched.fine)} can have been missed.` : ""}${r.searched.close ? ` A least or a most may be out by ${small(r.searched.close)}, unless more is said.` : ""}`] : []),
       ...(r.ranges ? [`  ${r.ranges.tried} versions were tried over the ranges given: ${r.ranges.how}.`] : []),
       `  Left and right are ${r.model.left === "its own" ? "its own" : "as you face it"}${r.model.leftSaid ? "." : ", as the model does not say."}`);
   }

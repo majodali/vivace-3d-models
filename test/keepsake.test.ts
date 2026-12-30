@@ -27,15 +27,15 @@ const shelf = (above: number, ...more: string[]) => ["part shelf: a box, 300 mm 
 
 const cases: Record<string, [what: string, source: string, told: string[]][]> = {
   "what is asked at an angle": [
-    ["as it is", box, ["sound", "yes: none do, at 101 angles from 0° to 100°"]],
+    ["as it is", box, ["sound", "yes: none do, at any angle from 0° to 100°"]],
     ["the knob is linked by being fixed", must("no parts float"), ["sound", "yes: none do"]],
     ["a shelf in the way", and(box, ...shelf(100, "  fixed to the body")), ["not sound",
-      "knob and shelf overlap from lid angle 42° to 67°, by about 17.691 mm at the worst; lid and shelf overlap from lid angle 49° to 89°, by about 27.488 mm at the worst. [line 34]"]],
+      "lid and shelf overlap from lid angle 48.3° to 89.9°, by about 27.712 mm at the worst; knob and shelf overlap from lid angle 42° to 67.9°, by 18 mm at the worst. [line 34]"]],
     ["how near it comes", and(must("the lid is at least 5 mm from the shelf, at every lid angle", "at every lid angle, the lid is at least 100 mm from the shelf", "the knob is at least 70 mm from the shelf, at lid angle 90°"), ...shelf(200, "  fixed to the body")), ["not sound",
-      "at lid angle 86°, lid is about 70.708 mm from shelf, and must be at least 100 mm, and it fails at 52 of 101 angles from 0° to 100°. [line 35]",
+      "at lid angle 86.3°, lid is about 70.707 mm from shelf, and must be at least 100 mm, and it fails from lid angle 48.3° to 100°. [line 35]",
       "knob is about 55.161 mm from shelf, and must be at least 70 mm. [line 36]",
-      "yes: at lid angle 86°, lid is about 70.708 mm from shelf, which is the least of 101 angles from 0° to 100°"]],
-    ["how high it goes", must("overall height is at most 245 mm, at every lid angle"), ["sound", "yes: at lid angle 88°, overall height is about 243.068 mm, which is the most of 101 angles from 0° to 100°"]],
+      "yes: at lid angle 86.3°, lid is about 70.707 mm from shelf, which is the least at any angle from 0° to 100°"]],
+    ["how high it goes", must("overall height is at most 245 mm, at every lid angle"), ["sound", "yes: at lid angle 88.2°, overall height is about 243.069 mm, which is the most at any angle from 0° to 100°"]],
     ["no such angle", box.replace("every lid angle", "every lid angel"), ["cannot be read", `There is no hinge angle called "lid angel". Is it "lid angle" that is meant? [line 28]`]],
     ["further than it goes", must("no parts overlap, at lid angle 120°"), ["cannot be read", "lid angle goes from 0° to 100°, so it is never 120°. [line 28]"]],
     ["at no angle in particular", must("no parts overlap, at lid angle"), ["cannot be read", `This does not say at which angle. Say "at lid angle 90°", or "at every lid angle". [line 28]`]],
@@ -43,7 +43,7 @@ const cases: Record<string, [what: string, source: string, told: string[]][]> = 
     ["a relation at an angle", box.replace("    fixed to the lid", "    fixed to the lid\n    its top is level with the body's top, at lid angle 90°"), ["cannot be read", `Relations say where things are with every hinge at 0°. Put this under "must hold:" to have it tested at an angle. [line 26]`]],
   ],
   "hinges": [
-    ["the wrong way", box.replace("moving up", "moving down"), ["not sound", "body and lid overlap from lid angle 1° to 100°, by about 41.847 mm at the worst; body and knob overlap from lid angle 4° to 43°, by about 12.271 mm at the worst. [line 28]"]],
+    ["the wrong way", box.replace("moving up", "moving down"), ["not sound", "body and lid overlap from lid angle 0.1° to 100°, by about 42.279 mm at the worst; body and knob overlap from lid angle 3.6° to 43.3°, by 12.5 mm at the worst. [line 28]"]],
     ["about an edge it cannot rise from", box.replace("top back edge", "top front edge"), ["not sound", "lid's front does not start to move up when it turns about body's top front edge. [line 20]"]],
     ["no edge", box.replace("top back edge", "top bottom edge"), ["A top and a bottom do not meet in an edge. [line 20]"]],
     ["nobody's edge", box.replace("the body's top back edge", "the top back edge"), [`"the top back edge" does not say whose edge it is. Say "the body's top back edge", or "its top back edge". [line 20]`]],
@@ -65,7 +65,7 @@ const cases: Record<string, [what: string, source: string, told: string[]][]> = 
     ["a round hole", box.replace("cut hollow: a box, inside width wide, inside depth deep, inside height high", "cut hollow: a ball, 16 mm across"), ["This version cuts boxes from boxes, and no balls. [line 13]"]],
     ["a wide ball", box.replace("16 mm across", "16 mm wide"), [`"16 mm wide" does not say how big the ball is, as "16 mm across" does. [line 23]`]],
     ["a box against a middle", box.replace("its bottom touches the body's top", "it touches the middle of the body's top"), ["cannot be read", `"it touches the middle of the body's top" cannot be read: lid is a box, so more than one of its places could be there. Say which side touches, and what it is centred on. [line 18]`]],
-    ["a knob where there is a hole", and(box, "part pea: a ball, 6 mm across", "  it touches the middle of the body's top", "  fixed to the body"), ["not sound", "pea touches the middle of the body's top: there is nothing there to touch. [line 28]", "lid and pea overlap, 6 mm deep. [lines 17, 27]", "lid and pea overlap from lid angle 1° to 4°, by about 4.795 mm at the worst. [line 32]"]],
+    ["a knob where there is a hole", and(box, "part pea: a ball, 6 mm across", "  it touches the middle of the body's top", "  fixed to the body"), ["not sound", "pea touches the middle of the body's top: there is nothing there to touch. [line 28]", "lid and pea overlap, 6 mm deep. [lines 17, 27]", "lid and pea overlap from lid angle 0° to 4.9°, by 6 mm at the worst. [line 32]"]],
   ],
 };
 for (const [about, all] of Object.entries(cases))

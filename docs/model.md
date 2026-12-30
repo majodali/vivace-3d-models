@@ -187,7 +187,8 @@ element placed against something that moves must say which it is.
 
 A **pose** gives each joint a value, or gives relations from which the values
 are worked out. A check can be made `at` a pose, or `at every` value of a
-joint. The second is tried at many values, and the result says how many.
+joint. The second leaves no value out, and says how small a fault it can have missed (G22). Of several joints,
+`at every left angle and right angle`, it is every combination.
 
 Whether parts overlap is always looked at with every joint at its start, and in
 each named pose. In between it is looked at if a check asks, and if none does, the
@@ -235,6 +236,7 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    | `level with the room's front` | Flush with it | At the same height |
    | `at least 800 mm from the shelf` | The shortest way between them | Middle to middle, or along the floor |
    | `at every left angle` | With the other hinges at 0° | Whatever the others do |
+   | `at every left angle and right angle` | Every combination of the two | One after the other, or both at the same angle |
    | `no parts float` | All are linked to each other | All are held up |
    | `at most 2.4 m long` | Its longest side, whichever way that lies | From left to right |
 6. **A model whose parts are models** has checks of its own and theirs. Which

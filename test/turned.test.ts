@@ -90,3 +90,30 @@ test("quarter turns are exact", () => {
   assert.equal(turns("body"), undefined);
   assert.deepEqual(longs(r.worked!.overall).map((l) => l.toNumber()), [218, 154, 101.5]);
 });
+
+test("how deep is the way out, after a quarter turn as at any other angle", () => {
+  const f = Fraction.of;
+  const boxOf = (at: V, size: V): Solid => ({ box: { x: [f(at[0]), f(at[0] + size[0])], y: [f(at[1]), f(at[1] + size[1])], z: [f(at[2]), f(at[2] + size[2])] }, ball: false, cuts: [] });
+  const block = boxOf([0, 0, 0], [100, 100, 100]);
+  const board = boxOf([20, 20, 90], [4, 40, 60]); // 4 thick, 10 deep in the block
+  const about = (degrees: number): Turn => { // about z through the middle of the block
+    const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)].map((x) => new Fraction(BigInt(Math.round(x * 1e15)), 10n ** 15n)) as [Fraction, Fraction];
+    const m = [[c, s.neg(), Fraction.zero], [s, c, Fraction.zero], [Fraction.zero, Fraction.zero, Fraction.one]];
+    return { m, t: [f(50).sub(f(50).mul(c)).add(f(50).mul(s)), f(50).sub(f(50).mul(s)).sub(f(50).mul(c)), Fraction.zero] };
+  };
+  for (const a of [0, 30, 90, 180]) near(own.into({ solid: block, turn: undefined }, { solid: board, turn: about(a) }), 10, `at ${a}`);
+});
+
+test("a quarter turn does not change how deep a thing is in a hollow one", () => {
+  const f = Fraction.of;
+  const boxOf = (at: V, size: V) => ({ x: [f(at[0]), f(at[0] + size[0])], y: [f(at[1]), f(at[1] + size[1])], z: [f(at[2]), f(at[2] + size[2])] }) as Solid["box"];
+  const hollow: Solid = { box: boxOf([0, 0, 0], [40, 40, 40]), ball: false, cuts: [boxOf([7, 4, 5], [26, 32, 35])] };
+  const things: Solid[] = [{ box: boxOf([-3, -3, 10], [12, 12, 12]), ball: false, cuts: [] }, { box: boxOf([1, 1, 10], [4, 4, 4]), ball: true, cuts: [] }];
+  const zero = Fraction.zero;
+  const quarter: Turn = { m: [[zero, f(-1), zero], [f(1), zero, zero], [zero, zero, f(1)]], t: [f(100), zero, zero] };
+  for (const thing of things) {
+    const here = own.into({ solid: hollow, turn: undefined }, { solid: thing, turn: undefined });
+    assert.ok(here > 0);
+    near(own.into({ solid: hollow, turn: quarter }, { solid: thing, turn: { ...quarter } }), here, "both turned");
+  }
+});
