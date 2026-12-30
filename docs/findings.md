@@ -117,3 +117,26 @@ pairs of solids turned at random.
 Three numbers written for tests of this slice were out: how far a door reaches, how deep a tin is
 with its lid up, how high the lid of the box goes. It is highest at 88° and not at 90°, since
 the knob is then right above the hinge line. All three came out at the first run.
+
+## F16. A tool that keeps silent lets a file say less than its author knows
+
+[Comparison 2](../trials/comparison-2/results.md): all five builders on our side found that the cabinet's doors go into its
+walls past 90°, and wrote it in their notes. Four of their five files say "sound". Three had looked from outside, with `--at`,
+which leaves nothing in the file. One had the check in it, saw it fail, and took it out. A check that is asked for tells
+the one who asks, and not the next one to open the file. The range of the hinge is in the file either way.
+
+`--at` itself had the overlap in a line far down, under a headline that said "sound". The headline tells it now.
+
+## F17. With the smaller model, a check that is one line gets written
+
+Of the faults that show only when something turns, the smaller model found six of six with ours and one of six with
+CadQuery. With ours it is a sentence, `no parts overlap, at every left angle`, and both had it in their first drafts. In
+CadQuery it is a loop to be written, and one of two wrote it, for one thing of two. The larger model wrote the loop, and did
+as well with either. The sheet for ours shows the sentence and the other sheet has nothing like it, so part of
+this is the sheet's.
+
+## F18. First drafts fail on few sentences, and the same ones
+
+33 of the 39 marks that the four builders' first drafts lost are drafts that could not be read, for six small things. None
+was a sentence with two readings: each had one, and was not the way it is said here. All were put right from what the
+tool said, which now gives the sentence to write.

@@ -1,0 +1,54 @@
+model Wall cabinet
+  sizes:
+    width: 800 mm
+    shelves: 2
+    space: worked out
+    door width: worked out
+
+  part body: a box, width wide, 300 mm deep, 700 mm high
+    cut hollow: a box
+      it is 16 mm inside the body's left, right, top, bottom and back
+      its front is level with the body's front
+
+  part shelf {n}, for n from 1 to shelves: a box, 16 mm high
+    its left touches the hollow's left
+    its right touches the hollow's right
+    its back touches the hollow's back
+    its front is 20 mm behind the body's front
+    cut pipe notch: a box, 40 mm wide, 40 mm deep
+      its right is level with shelf {n}'s right
+      its back is level with shelf {n}'s back
+      its top and bottom are level with shelf {n}'s
+
+  part left door: a box, door width wide, 18 mm deep
+    its back touches the body's front
+    its left, top and bottom are 2 mm inside the body's left, top and bottom
+    hinged to the body: about its left back edge, its right moving to the front
+      called left angle, from 0° to 110°
+
+  part right door: a box, door width wide, 18 mm deep
+    its back touches the body's front
+    its right, top and bottom are 2 mm inside the body's right, top and bottom
+    its left is 3 mm right of the left door's right
+    hinged to the body: about its right back edge, its left moving to the front
+      called right angle, from 0° to 110°
+
+  part left handle: a box, 12 mm wide, 30 mm deep, 120 mm high
+    its back touches the left door's front
+    its right is 40 mm inside the left door's right
+    its bottom is 60 mm above the left door's bottom
+    fixed to the left door
+
+  part right handle: a box, 12 mm wide, 30 mm deep, 120 mm high
+    its back touches the right door's front
+    its left is 40 mm inside the right door's left
+    its bottom is 60 mm above the right door's bottom
+    fixed to the right door
+
+  relations:
+    shelf 1's bottom is space above the hollow's bottom
+    shelf {n}'s bottom is space above shelf {n - 1}'s top, for n from 2 to shelves
+    the last shelf's top is space below the hollow's top
+
+  must hold:
+    no parts float

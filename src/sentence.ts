@@ -137,7 +137,9 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const name = (ws[0] === "the" ? ws.slice(1) : ws).join(" ");
     if (!name) return undefined;
     if (name === "it") return names.its ?? notes.tell(far, `"it" has nothing to stand for here.`);
-    return names.part(name) ?? notes.tell(far, `there is no part called "${name}".${meant(name, names.all?.parts ?? [])}`);
+    const all = names.all?.parts ?? [];
+    const first = all.find((p) => p.startsWith(`${name} `) && /^\d+$/.test(p.slice(name.length + 1)));
+    return names.part(name) ?? notes.tell(far, `there is no part called "${name}".${first ? ` There is "${first}". Where a pattern makes them, the one that it is making is "${name} {n}".` : meant(name, all)}`);
   }
 
   /** "the body's left, right and front"; with no sides after it, the same sides as the other's. */
@@ -152,6 +154,8 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     for (let k = 0; k < list.length; k++) {
       const between = k % 2 === 1;
       const last = k === list.length - 2;
+      if (between && last && list[k] === "," && list.every((w, i) => i % 2 || (sides as readonly string[]).includes(w)))
+        return notes.tell(far + 1, `"${spoken(list)}" needs "and" before the last: "${listed(list.filter((_, i) => i % 2 === 0))}".`);
       if (between ? list[k] !== (last ? "and" : ",") : !(sides as readonly string[]).includes(list[k]!))
         return notes.tell(far + 1, `"${spoken(list)}" is not a side or a list of them. A box has ${listed([...sides])}.`);
       if (!between) got.push(list[k] as Side);
@@ -257,6 +261,12 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     if (!amount || !q) return undefined;
     if (!q.sides.length) return notes.tell(4, `"${spoken(b)}" does not say which side.`);
     if (a.includes("'s") || a[0] === "its") {
+      const several = places(a, 2);
+      if (several && several.sides.length > 1) {
+        const who = a[0] === "its" ? "it" : spoken(a.slice(0, a.lastIndexOf("'s")));
+        const same = several.sides.length === q.sides.length && several.sides.every((s) => q.sides.includes(s));
+        return notes.tell(5, same ? `the sides are said once here: "${who} is ${spoken(by)} ${which} ${spoken(b)}".` : `"${spoken(a)}" should be one side.`);
+      }
       const p = one(a, 2);
       if (!p) return undefined;
       if (q.sides.length > 1 || axisOf[p.side] !== axisOf[q.sides[0]!]) return notes.tell(5, `a ${p.side} cannot be ${which} ${listed(q.sides.map((s) => "a " + s))}.`);

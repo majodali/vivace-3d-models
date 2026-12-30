@@ -1,0 +1,72 @@
+# A wall cabinet: a body open at the front, shelves with pipe holes, and two doors with handles.
+
+model WallCabinet
+  about: a wall cabinet with two doors
+  left and right: as you face it
+
+  sizes:
+    width: 800 mm
+    shelves: 2
+    gap: 3 mm
+    door width: worked out
+    space: worked out
+
+  part body: a box, width wide, 300 mm deep, 700 mm high
+    cut hollow: a box
+      it is 16 mm inside the body's left, right, top and bottom
+      its back is 16 mm in front of the body's back
+      its front is 10 mm in front of the body's front
+
+  part shelf {n}, for n from 1 to shelves: a box, 16 mm high
+    its left is 16 mm inside the body's left
+    its right is 16 mm inside the body's right
+    its back is 16 mm in front of the body's back
+    its front is 20 mm behind the body's front
+    cut pipe hole: a box, 40 mm wide, 40 mm deep, 30 mm high
+      its right is level with the shelf's right
+      its back is level with the shelf's back
+      it is centred on the shelf, up and down
+    fixed to the body
+
+  part left door: a box, door width wide, 18 mm deep
+    its left is 2 mm inside the body's left
+    its top is 2 mm below the body's top
+    its bottom is 2 mm above the body's bottom
+    its back touches the body's front
+    hinged to the body: about its left back edge, its right moving front
+      called left angle, from 0° to 110°
+
+  part right door: a box, door width wide, 18 mm deep
+    its right is 2 mm inside the body's right
+    its top is 2 mm below the body's top
+    its bottom is 2 mm above the body's bottom
+    its back touches the body's front
+    hinged to the body: about its right back edge, its left moving front
+      called right angle, from 0° to 110°
+
+  part left handle: a box, 12 mm wide, 30 mm deep, 120 mm high
+    its right is 40 mm inside the left door's right
+    its bottom is 60 mm above the left door's bottom
+    its back touches the left door's front
+    fixed to the left door
+
+  part right handle: a box, 12 mm wide, 30 mm deep, 120 mm high
+    its left is 40 mm inside the right door's left
+    its bottom is 60 mm above the right door's bottom
+    its back touches the right door's front
+    fixed to the right door
+
+  relations:
+    shelf 1's bottom is space above the hollow's bottom
+    shelf {n}'s bottom is space above shelf {n - 1}'s top, for n from 2 to shelves
+    the last shelf's top is space below the hollow's top
+    the right door's left is gap right of the left door's right
+
+  must hold:
+    no parts float
+    no parts overlap, at every left angle
+    no parts overlap, at every right angle
+
+  expect:
+    door width is 396.5 mm
+    overall: 800 mm wide, 348 mm deep, 700 mm high

@@ -1,0 +1,54 @@
+# A folding screen: a post, three panels hinged in a row, each with a window, and a knob.
+
+model Screen
+  about: a folding screen with three panels
+  left and right: as you face it
+
+  sizes:
+    panel width: 500 mm
+    panel height: 1700 mm
+
+  part post: a box, 60 mm wide, 60 mm deep, 1800 mm high
+
+  part panel 1: a box, panel width wide, 30 mm deep, panel height high
+    its left touches the post's right
+    its front is level with the post's front
+    its bottom is 50 mm above the post's bottom
+    cut window 1: a box, 260 mm wide, 40 mm deep, 400 mm high
+      it is centred on the panel 1, left to right and front to back
+      its top is 200 mm below the panel 1's top
+    hinged to the post: about its left front edge, its right moving to the front
+      called angle 1, from 0° to 90°
+
+  part panel 2: a box, panel width wide, 30 mm deep, panel height high
+    its left touches the panel 1's right
+    its front is level with the panel 1's front
+    its bottom is 50 mm above the post's bottom
+    cut window 2: a box, 260 mm wide, 40 mm deep, 400 mm high
+      it is centred on the panel 2, left to right and front to back
+      its top is 200 mm below the panel 2's top
+    hinged to panel 1: about its left back edge, its right moving to the back
+      called angle 2, from 0° to 180°
+
+  part panel 3: a box, panel width wide, 30 mm deep, panel height high
+    its left touches the panel 2's right
+    its front is level with the panel 2's front
+    its bottom is 50 mm above the post's bottom
+    cut window 3: a box, 260 mm wide, 40 mm deep, 400 mm high
+      it is centred on the panel 3, left to right and front to back
+      its top is 200 mm below the panel 3's top
+    hinged to panel 2: about its left front edge, its right moving to the front
+      called angle 3, from 0° to 180°
+
+  part knob: a ball, 40 mm across
+    it touches the middle of panel 3's right
+    fixed to panel 3
+
+  must hold:
+    no parts float
+    no parts overlap, at every angle 1
+    no parts overlap, at every angle 2
+    no parts overlap, at every angle 3
+
+  expect:
+    overall: 1600 mm wide, 65 mm deep, 1800 mm high

@@ -1,0 +1,76 @@
+# A bookcase 1900 wide, with two uprights making three bays of equal width.
+
+model Bookcase
+  sizes:
+    width: 1900 mm
+    height: 2000 mm
+    depth: 300 mm
+    board: 20 mm
+    plinth: 80 mm
+    shelves: 6
+    space: worked out
+    bay width: worked out
+
+  part left side: a box, board wide, depth deep, height high
+
+  part right side: a box, board wide
+    its right is width right of the left side's left
+    its left is bay width right of upright 2's right
+    its front, back, top and bottom are level with the left side's
+
+  part upright 1: a box, board wide, depth deep
+    its left is bay width right of the left side's right
+    its top is level with the left side's top
+    its bottom is level with bay 1 shelf 1's bottom
+    its front and back are level with the left side's
+
+  part upright 2: a box, board wide, depth deep
+    its left is bay width right of upright 1's right
+    its top is level with the left side's top
+    its bottom is level with bay 1 shelf 1's bottom
+    its front and back are level with the left side's
+
+  part bay 1 shelf {n}, for n from 1 to shelves: a box, board high
+    its left touches the left side's right
+    its right touches upright 1's left
+    its front and back are level with the left side's
+
+  part bay 2 shelf {n}, for n from 1 to shelves: a box, board high
+    its left touches upright 1's right
+    its right touches upright 2's left
+    its front and back are level with the left side's
+    cut cable slot {n}: a box, 80 mm wide, 25 mm deep, 30 mm high
+      it is centred on the bay 2 shelf {n}, left to right and up and down
+      its back is level with the bay 2 shelf {n}'s back
+
+  part bay 3 shelf {n}, for n from 1 to shelves: a box, board high
+    its left touches upright 2's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+
+  part back panel: a box, 8 mm deep
+    its front touches the left side's back
+    its left is level with the left side's left
+    its right is level with the right side's right
+    its top is level with the left side's top
+    its bottom is level with bay 1 shelf 1's bottom
+
+  relations:
+    bay 1 shelf 1's bottom is plinth above the left side's bottom
+    bay 2 shelf 1's bottom is plinth above the left side's bottom
+    bay 3 shelf 1's bottom is plinth above the left side's bottom
+    bay 1 shelf {n}'s bottom is space above bay 1 shelf {n - 1}'s top, for n from 2 to shelves
+    bay 2 shelf {n}'s bottom is space above bay 2 shelf {n - 1}'s top, for n from 2 to shelves
+    bay 3 shelf {n}'s bottom is space above bay 3 shelf {n - 1}'s top, for n from 2 to shelves
+    the last bay 1 shelf's top is level with the left side's top
+    the last bay 2 shelf's top is level with the left side's top
+    the last bay 3 shelf's top is level with the left side's top
+
+  must hold:
+    bay 1 shelf {n} is at most 800 mm wide, for n from 1 to shelves
+      because: a longer one sags under books
+    bay 2 shelf {n} is at most 800 mm wide, for n from 1 to shelves
+    bay 3 shelf {n} is at most 800 mm wide, for n from 1 to shelves
+
+  expect:
+    overall: 1900 mm wide, 308 mm deep, 2000 mm high

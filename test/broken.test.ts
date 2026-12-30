@@ -38,6 +38,12 @@ const cases: Record<string, [what: string, from: string | RegExp, to: string, to
     ["two of one name", "part back panel", "part left side", ["cannot be read", `There are two parts called "left side". [lines 17, 28]`]],
     ["an unknown part", "the left side's right\n    its right", "the left panel's right\n    its right", ["cannot be read", `"its left touches the left panel's right" cannot be read: there is no part called "left panel". [line 24]`]],
   ],
+  "what is asked for in another way is told the way there is": [
+    ["sides said twice", "its top and bottom are level with the left side's\n\n  relations", "its top and bottom are 5 mm inside the left side's top and bottom\n\n  relations", ["cannot be read", `"its top and bottom are 5 mm inside the left side's top and bottom" cannot be read: the sides are said once here: "it is 5 mm inside the left side's top and bottom". [line 32]`]],
+    ["a list with no and", "its top and bottom are level with the left side's\n\n  relations", "its top, bottom are level with the left side's\n\n  relations", ["cannot be read", `"its top, bottom are level with the left side's" cannot be read: "top, bottom" needs "and" before the last: "top and bottom". [line 32]`]],
+    ["the pattern and not the one", "its right touches the right side's left", "its right is level with the shelf's left", ["cannot be read", `"its right is level with the shelf's left" cannot be read: there is no part called "shelf". There is "shelf 1". Where a pattern makes them, the one that it is making is "shelf {n}". [line 25]`]],
+    ["relations: beneath a part", "    its right touches the right side's left\n", "    relations:\n      its right touches the right side's left\n", [`Relations stand right beneath a part, without "relations:" over them. [line 25]`]],
+  ],
   "places that do not go together": [
     ["two fronts", "touches the left side's back", "touches the left side's front", ["cannot be read", `"its front touches the left side's front" cannot be read: a front cannot touch a front from outside. Sides that touch face each other, as a top and a bottom do. [line 29]`]],
     ["above, of a side", "is width right of", "is width above", ["cannot be read", `"its right is width above the left side's left" cannot be read: "above" is said of places that lie up and down, and a right does not. [line 20]`]],

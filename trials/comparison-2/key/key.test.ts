@@ -42,3 +42,25 @@ for (const [thing, states] of Object.entries(key))
       }
     }
   });
+
+// What was marked with OpenCascade as right in all 18 states has to stay so as the reader changes.
+const builders = ["3d-larger-1", "3d-larger-2", "3d-smaller-1", "3d-smaller-2", "3d-larger-apart"];
+test("what the builders ended with is still read, and still in its place", () => {
+  const box = (p: Turned) => solid(p).boundingBox();
+  for (const who of builders)
+    for (const [thing, states] of Object.entries(key))
+      for (const state of states) {
+        const got = made(text(`../answers/${who}/final/${thing}.3d`), Object.fromEntries(Object.entries(state.with).map(([n, v]) => [n.replaceAll("_", " "), v])));
+        assert.ok("parts" in got, `${who}, ${thing}: ${JSON.stringify(got)}`);
+        const still = Object.keys(state.parts)[0]!;
+        const [p, q] = [box(got.parts[still]!).min, box(state.parts[still]!).min];
+        for (const [name, want] of Object.entries(state.parts)) {
+          const [a, b] = [box(got.parts[name]!), box(want)];
+          const ball = want.add[0]![0] === "ball"; // its flat faces need not fall together
+          for (const end of ["min", "max"] as const)
+            for (const k of [0, 1, 2])
+              assert.ok(Math.abs(a[end][k]! - p[k]! - (b[end][k]! - q[k]!)) < (ball ? 0.1 : 0.01), `${who}, ${thing}, ${name}`);
+          assert.ok(Math.abs(solid(got.parts[name]!).volume() / solid(want).volume() - 1) < 1e-4, `${who}, ${thing}, ${name}`);
+        }
+      }
+});

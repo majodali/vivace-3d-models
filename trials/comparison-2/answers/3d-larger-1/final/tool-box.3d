@@ -1,0 +1,53 @@
+model Tool box
+  sizes:
+    length: 480 mm
+    compartments: 4
+    cell width: worked out
+
+  part body: a box, length wide, 240 mm deep, 200 mm high
+    cut hollow: a box
+      it is 12 mm inside the body's left, right, front, back and bottom
+      its top is level with the body's top
+    cut left hole: a box, 12 mm wide, 100 mm deep, 30 mm high
+      its left is level with the body's left
+      it is centred on the body, front to back
+      its top is 90 mm below the body's top
+    cut right hole: a box, 12 mm wide, 100 mm deep, 30 mm high
+      its right is level with the body's right
+      it is centred on the body, front to back
+      its top is 90 mm below the body's top
+
+  part lid: a box, 12 mm high
+    its bottom touches the body's top
+    its left, right, front and back are level with the body's
+    hinged to the body: about the body's top back edge, its front moving up
+      called lid angle, from 0° to 110°
+
+  part tray: a box, 60 mm high
+    it is 1 mm inside the hollow's left, right, front and back
+    its top is 5 mm below the body's top
+    cut compartment {n}, for n from 1 to compartments: a box, cell width wide
+      it is 6 mm inside the tray's front and back
+      its bottom is 6 mm above the tray's bottom
+      its top is level with the tray's top
+
+  part front runner: a box, 10 mm deep, 15 mm high
+    its left touches the hollow's left
+    its right touches the hollow's right
+    its front touches the hollow's front
+    its top touches the tray's bottom
+
+  part back runner: a box, 10 mm deep, 15 mm high
+    its left touches the hollow's left
+    its right touches the hollow's right
+    its back touches the hollow's back
+    its top touches the tray's bottom
+
+  relations:
+    compartment 1's left is 6 mm right of the tray's left
+    compartment {n}'s left is 6 mm right of compartment {n - 1}'s right, for n from 2 to compartments
+    the last compartment's right is 6 mm left of the tray's right
+
+  must hold:
+    no parts float
+    no parts overlap, at every lid angle

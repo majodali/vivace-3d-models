@@ -1,6 +1,7 @@
 #!/bin/sh
 # Packs what each side is given, into packs/3d.tgz and packs/cadquery.tgz. A builder unpacks one in an empty folder and
 # runs ./setup. The tool is one file, made from src/ as it stands, so its sources are not in the way.
+# What the builders of comparison 2 were given is in commit 6b24d23.
 set -e
 cd "$(dirname "$0")"
 work=$(mktemp -d)

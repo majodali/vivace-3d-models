@@ -12,7 +12,7 @@
 | 4. Comparison with CadQuery, on boxes | **Done.** Agents can write the notation. No difference in accuracy, and the smaller model was slower with ours ([results](../trials/comparison-1/results.md)) |
 | 5. Checks a model can ask for (G17 to G19) | **Done, for review.** Nothing floats, limits on measures and on places, the range of a size |
 | 6. Prototype, slice 2: the Keepsake box | **Done, for review.** Cuts, a ball, a hinge, checks at every angle, a second engine, and a page in which the lid opens |
-| 7. Second comparison, on cuts, joints and other people's models | Next |
+| 7. Second comparison, on cuts, joints and other people's models | **Done.** The larger model does as well with either. The smaller one found all faults in motion with ours, and one of six with CadQuery. Most finished files of ours do not tell of those faults ([results](../trials/comparison-2/results.md)) |
 | 8. Larger solver, exports, links | Not started |
 
 The prototype reads boxes, boxes cut from boxes, balls, relations along the three directions, and
@@ -21,9 +21,20 @@ opinion on what is turned, and OpenCascade is used to test both.
 
 ## For the maintainer
 
-**Asked:** is overlap to stay on without being asked for? "We don't need to check for what users
-don't ask for" (G18) could be read as saying it is not. *Taken:* it stays, since two parts in one
-place contradict that parts take up space.
+**Asked:**
+
+1. **Should overlap be looked at as things turn, without being asked for?** In the second comparison
+   ten finished files on our side hold a door or a panel that goes into another part within the range
+   its hinge is given, and eight of the ten are "sound". *Recommended:* yes, each hinge through its own
+   range, the others at 0°. The file itself says that the door goes to 110°, so an overlap on the way
+   contradicts it, as one at rest does. Who means it can give the hinge a smaller range, or excuse the
+   pair with `may overlap:`, which would then have to be read. It takes 0.15 s at most on those models.
+   What happens only with two hinges turned would still be missed, and the result would say so. This also decides
+   whether overlap at rest stays on without being asked for, which G18 left open. *Taken for
+   now:* at rest yes, turning no.
+2. **Should `its front and back are 6 mm inside the tray's front and back` be read?** Today it is
+   `it is 6 mm inside the tray's front and back`. *Recommended:* yes, when both lists have the same sides. Then it has one meaning,
+   and `are level with` and `touches` already take such lists. *Taken for now:* refused, and the message gives the other form.
 
 **Chosen while building, open to correction:**
 
@@ -65,11 +76,12 @@ place contradict that parts take up space.
   ([findings.md, F13](findings.md)).
 - `cut` is the only construction that is read. `add`, `keep within` and `round` are not.
 
+- Hinges are tried one at a time. For several together there is only `--at`, one state at a time.
+- No pattern over two counts, such as bays and shelves. No `may overlap:` yet, though [model.md](model.md) has it.
+
 ## Next
 
-1. A second comparison, on things with cuts and joints, and on changing somebody else's model. The
-   first was too easy to show a difference. It should be run where this repository's instructions
-   do not reach the builders.
+1. The two rulings above.
 2. Slice 3. *Recommended:* the Shelf bracket, with cylinders, rounding and allowances. It is the
    first that needs a full engine, and the first for CAD/CAM. The Desk lamp, with its chain of joints and a pose
    that is solved, would follow.

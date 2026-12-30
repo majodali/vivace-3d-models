@@ -167,6 +167,7 @@ export function read(source: string): File {
       if (of) { nothingUnder(u); const m = material(of[1]!, u); if (m) p.madeOf = m; }
       else if (/^cut\b/.test(u.text)) cut(p, u);
       else if (/^(fixed|hinged) to\b/.test(u.text)) joint(p, u);
+      else if (u.text === "relations:") wrong(`Relations stand right beneath a part, without "relations:" over them.`, u);
       else if (no) wrong(`This version does not read "${no[1]}" yet.`, u);
       else p.relations.push(said(u, false));
     }
@@ -204,7 +205,9 @@ export function read(source: string): File {
     const fixed = /^fixed to (?:the )?(.+)$/.exec(l.text);
     if (fixed) return nothingUnder(l), void p.joints.push({ to: fixed[1]!, at: l.at });
     const m = /^hinged to (?:the )?(.+?): about (?:the )?(.+?) (\w+) (\w+) edge, its (\w+) moving (up|down|to the (?:left|right|front|back))$/.exec(l.text.replace(/’/g, "'"));
-    if (!m) return wrong(`A hinge is written "hinged to the body: about the body's top back edge, its front moving up", with "called lid angle, from 0° to 100°" beneath. The front can also be another side, and move down, or to the left, right, front or back.`, l);
+    const bare = /^(hinged .*) moving (left|right|front|back)$/.exec(l.text);
+    if (bare) return wrong(`A side moves "to the ${bare[2]}": write "${bare[1]} moving to the ${bare[2]}".`, l);
+    if (!m) return wrong(`A hinge is written "hinged to the body: about the body's top back edge, its front moving up", with "called lid angle, from 0° to 100°" beneath. The front can also be another side, and move "down", "to the left", "to the right", "to the front" or "to the back".`, l);
     const [, to, owner, one, other, place, way] = m as unknown as string[];
     const bad = [one!, other!, place!].find((s) => !(sides as readonly string[]).includes(s));
     if (bad) return wrong(`"${bad}" is not a side. A box has ${sides.slice(0, -1).join(", ")} and ${sides.at(-1)}.`, l);

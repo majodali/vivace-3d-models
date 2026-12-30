@@ -1,0 +1,60 @@
+# A bookcase with evenly spaced shelves between two sides, and a thin back.
+
+model Bookcase
+  sizes:
+    width: 1900 mm
+    height: 2000 mm
+    depth: 300 mm
+    board: 20 mm
+    plinth: 80 mm
+    shelves: 6
+    shelf length: worked out
+    space: worked out
+
+  part left side: a box, board wide, depth deep, height high
+
+  part right side: a box, board wide
+    its right is width right of the left side's left
+    its front, back, top and bottom are level with the left side's
+
+  part upright {n}, for n from 1 to 2: a box, board wide, depth deep
+    its front and back are level with the left side's
+    its bottom is level with bay 1 shelf 1's bottom
+    its top is level with the left side's top
+
+  part bay 1 shelf {n}, for n from 1 to shelves: a box, shelf length wide, board high
+    its left touches the left side's right
+    its right touches upright 1's left
+    its front and back are level with the left side's
+
+  part bay 2 shelf {n}, for n from 1 to shelves: a box, shelf length wide, board high
+    its left touches upright 1's right
+    its right touches upright 2's left
+    its front and back are level with the left side's
+    its bottom and top are level with bay 1 shelf {n}'s
+    cut cable slot: a box, 80 mm wide, 25 mm deep
+      it is centred on bay 2 shelf {n}, left to right
+      its back is level with bay 2 shelf {n}'s back
+      its top and bottom are level with bay 2 shelf {n}'s
+
+  part bay 3 shelf {n}, for n from 1 to shelves: a box, shelf length wide, board high
+    its left touches upright 2's right
+    its right touches the right side's left
+    its front and back are level with the left side's
+    its bottom and top are level with bay 1 shelf {n}'s
+
+  part back panel: a box, 8 mm deep
+    its front touches the left side's back
+    its left is level with the left side's left
+    its right is level with the right side's right
+    its top is level with the left side's top
+    its bottom is level with bay 1 shelf 1's bottom
+
+  relations:
+    bay 1 shelf 1's bottom is plinth above the left side's bottom
+    bay 1 shelf {n}'s bottom is space above bay 1 shelf {n - 1}'s top, for n from 2 to shelves
+    the last bay 1 shelf's top is level with the left side's top
+
+  must hold:
+    shelf length is at most 800 mm
+      because: a longer one sags under books

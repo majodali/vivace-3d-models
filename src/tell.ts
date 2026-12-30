@@ -26,26 +26,30 @@ export const asSaid = (r: Report): boolean => r.verdict === "sound" && [...r.exp
 
 /** With `parts`, also how big each part is and where. With `angles`, that is with the hinges turned so far. */
 export function tell(r: Report, source: string, parts = false, angles?: Angles): string {
-  const out = [`${r.name}${r.changes.length ? `, ${sayChanges(r.changes)}` : ""}: ${r.verdict}`];
+  const w = r.worked;
+  const at = angles && Object.entries(angles).map(([called, a]) => `${called} ${say(a, "°")}`).join(" and ");
+  const turns = angles && r.motion?.turns(angles);
+  const places = turns && w ? w.parts.map((p) => ({ name: p.part.name, solid: p.solid, turn: turns(p.part.name) })) : [];
+  const into = places.flatMap((a, i) => places.slice(i + 1).flatMap((b) => {
+    const deep = own.into(a, b);
+    return deep ? [`${a.name} and ${b.name} overlap, by about ${+deep.toFixed(3)} mm.`] : [];
+  }));
+  const but = into.length ? `, but at ${at} parts overlap` : r.verdict === "sound" && !asSaid(r) ? ", but not as the file says" : "";
+  const out = [`${r.name}${r.changes.length ? `, ${sayChanges(r.changes)}` : ""}: ${r.verdict}${but}`];
   if (r.problems.length) out.push("", "Problems", ...r.problems.map(problem));
   if (r.verdict === "contradiction") {
     const text = source.split("\n");
     out.push("", ...r.problems[0]!.at.map((l) => `  ${String(l).padStart(4)}  ${text[l - 1]!.trim()}`));
   }
-  const w = r.worked;
   if (w && r.model) {
     out.push("", "Worked out");
     for (const s of w.sizes) if (!s.given) out.push(`  ${s.name} is ${say(s.value, s.unit)}${lines(s.from)}`);
     out.push(`  overall: ${sayOverall(w, "mm")}`);
     if (r.mass) out.push(`  mass is ${say(r.mass, "kg")}`);
   }
-  if (w && r.model && parts && angles && r.motion) {
-    const turns = r.motion.turns(angles);
-    const at = Object.entries(angles).map(([called, a]) => `${called} ${say(a, "°")}`).join(" and ");
-    const places = w.parts.map((p) => ({ name: p.part.name, solid: p.solid, turn: turns(p.part.name) }));
-    out.push("", `At ${at}`, `  overall: ${sayBox(roundTurned(places), "mm")}`);
+  if (w && r.model && parts && places.length) {
+    out.push("", `At ${at}`, ...into.map((t) => `  NO   ${t}`), `  overall: ${sayBox(roundTurned(places), "mm")}`);
     for (const p of places) out.push(`  ${p.name}: ${where(roundTurned([p]), r.model.left)}${p.turn && !settled(p.solid, p.turn) ? "   (the box round it, as it is turned)" : ""}`);
-    for (const [i, a] of places.entries()) for (const b of places.slice(i + 1)) if (own.into(a, b)) out.push(`  ${a.name} and ${b.name} overlap here.`);
   } else if (w && r.model && parts) {
     const first = endOf("left", r.model.left) === 0 ? "left" : "right";
     out.push("", `Parts, from the front, bottom and ${first} of it all`);

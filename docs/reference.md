@@ -18,7 +18,7 @@ node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
 ```
 
 `--parts` adds how big each part is and where. `--at "lid angle 45°"` tells the same with a hinge turned
-so far, and what overlaps there. It can be given once for each hinge. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
+so far, and which parts overlap there. It can be given once for each hinge, which turns them together. `check` ends with 0 if everything the file says of itself is so, 1 if something is not,
 and 2 if the file cannot be read. `view` writes one page that needs nothing else and works
 without a network. In it, sizes and text can be changed, hinges can be turned, and everything is worked out again.
 
@@ -109,7 +109,7 @@ apart from `part` and `with`:
 | `made of:` | `NAME, DENSITY`. Of all parts, or beneath a part of that one |
 | `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
 | `part NAME: a ball` | `AMOUNT across`, or settled by relations. Its top, left and so on are its outermost points |
-| `relations:` | What settles sizes and places. The same can stand beneath a part, where `its` and `it` are that part |
+| `relations:` | What settles sizes and places. They can also stand right beneath a part, without the word `relations:`, and there `its` and `it` are that part |
 | `may float:` | Names, or `each shelf` for those of a pattern, with commas. `no parts float` then passes over them |
 | `must hold:` | Tested in every version. Settles nothing |
 | `expect:` | True of the model as written, to the digits written: 413 mm is said of 412.5, and 412.4 is not. Settles nothing either |
@@ -120,9 +120,9 @@ Beneath a part, along with its relations and `made of:`
 
 | | |
 |---|---|
-| `cut NAME: a box` | Takes that box away. What is beneath it says where, and there `its` and `it` are the cut. It has sides like any other box, and takes up no space |
+| `cut NAME: a box` | Takes that box away. What is beneath it says where, and there `its` and `it` are the cut. It has sides like any other box, which any sentence can name, and takes up no space |
 | `fixed to PART` | Goes along when PART moves |
-| `hinged to PART: about EDGE, its SIDE moving WAY` | Turns. EDGE is as in `the body's top back edge`, or `its left front edge`. WAY is `up`, `down`, or `to the left`, `right`, `front` or `back`, and is where that side sets off to as the angle grows. One line beneath: `called NAME, from 0° to 100°` |
+| `hinged to PART: about EDGE, its SIDE moving WAY` | Turns. EDGE is as in `the body's top back edge`, or `its left front edge`. WAY is `up`, `down`, `to the left`, `to the right`, `to the front` or `to the back`, and is where that side sets off to as the angle grows. One line beneath: `called NAME, from 0° to 100°` |
 
 Relations say where everything is with every hinge at 0°. A part is fixed or hinged once. One
 that is placed against a part that moves has to say what it goes with.
@@ -134,10 +134,12 @@ unit is a count.
 are made with (`is`, `of`, `above`, `level`, a unit) and cannot be only a side: `left side`
 is a name, and `left` is not.
 
-**A pattern** is `for n from A to B`, on a part or a sentence. A and B are whole numbers,
+**A pattern** is `for n from A to B`, on a part, a cut or a sentence. A and B are whole numbers,
 sizes that are counts, or those and one number more or less. `{n}`, `{n - 1}` and
-`{n + 1}` are filled in. `the last shelf` is the last one made. From 1 to 0 makes none, which is
-fine as long as no sentence needs one.
+`{n + 1}` are filled in. The number goes in every name that the pattern makes, so a cut in
+`part shelf {n}` is `cut notch {n}`, and beneath it the shelf is `shelf {n}`. `the last shelf` is the
+last one made. From 1 to 0 makes none, which is fine as long as no sentence needs one, and `the last shelf` does.
+There is no pattern over two counts, such as bays and shelves: write one for each bay.
 
 ## Sentences
 
@@ -149,7 +151,7 @@ A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
 | `A touches the middle of B's top` | Of a ball A |
 | `A's left, front and back are level with B's` | Each with the same side of B. One side can be level with another: `A's top is level with B's bottom` |
 | `A's bottom is 9 mm above B's top` | Also `below`, `right of`, `left of`, `in front of`, `behind` |
-| `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
+| `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. The sides are said once, after B. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
 | `A is centred on B, left to right` | Also `front to back`, `up and down`, or several. With none, all three |
 | `gap is 300 mm` | Two amounts |
 
@@ -163,13 +165,13 @@ meet one.
 | `every part is at most 2.4 m long` | The longest way. Also `wide`, `deep`, `high`, and `A is at most 1 m high` |
 | `A's front is behind B's front` | By however little. Also the other five directions |
 | `A is at least 800 mm from B` | The shortest way between them |
-| `no parts float` | Every part is linked to the structure as a whole, directly or through others. Two are linked where a face of one lies against a face of the other. An edge along an edge is not enough. The structure is the largest group of parts that are linked |
+| `no parts float` | Every part is linked to the structure as a whole, directly or through others. Two are linked by a hinge, where a face of one lies against a face of the other, or where a ball touches a face. An edge along an edge is not enough. The structure is the largest group of parts that are linked |
 | `no parts overlap` | Looked at anyway |
 
 **At an angle.** `no parts overlap`, `A is at least 5 mm from B` and the overall size can be asked
 `at lid angle 90°` or `at every lid angle`, before the sentence or after it, with a comma. "Every" is
 each degree from one end to the other, or 21 angles if there are fewer than 20 degrees. The result says how many were
-tried. The other hinges are at 0°.
+tried. The other hinges are at 0°. Unless it is asked, **sound** says nothing of any angle but 0°.
 
 **What stands in a cut** touches its sides from within: `its bottom touches the hollow's bottom`.
 

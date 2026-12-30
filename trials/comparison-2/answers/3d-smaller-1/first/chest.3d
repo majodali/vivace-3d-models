@@ -1,0 +1,37 @@
+# A chest that stands against the wall, and a shelf over it.
+
+model Chest
+  sizes:
+    length: 900 mm
+    depth: 490 mm
+    height: 420 mm
+    board: 20 mm
+    shelf height: 870 mm
+
+  part body: a box, length wide, depth deep, height high
+    cut hollow: a box
+      it is board inside the body's left, right, front, back and bottom
+      its top is level with the body's top
+
+  part lid: a box, board high
+    its bottom touches the body's top
+    its left, right, front and back are level with the body's
+    hinged to the body: about the body's top back edge, its front moving up
+      called lid angle, from 0° to 95°
+
+  part handle: a box, 160 mm wide, 30 mm deep, 12 mm high
+    its back touches the lid's front
+    it is centred on the lid, left to right and up and down
+    fixed to the lid
+
+  part shelf: a box, length wide, 250 mm deep, 25 mm high
+    its left is level with the body's left
+    its back is 60 mm behind the body's back
+    its bottom is shelf height above the body's bottom
+    fixed to the body
+
+  must hold:
+    the handle is at least 10 mm from the shelf, at every lid angle
+      because: a hand is on it all the way up
+    the lid is at least 10 mm from the shelf, at every lid angle
+    no parts overlap, at every lid angle

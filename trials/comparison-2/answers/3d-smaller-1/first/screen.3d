@@ -1,0 +1,54 @@
+# A folding screen: three panels hinged in a row to a post, each with a window, and a knob on the last.
+
+model Screen
+  left and right: as you face it
+
+  sizes:
+    panel width: 500 mm
+    panel height: 1700 mm
+
+  part post: a box, 60 mm wide, 60 mm deep, 1800 mm high
+
+  part panel 1: a box, panel width wide, 30 mm deep, panel height high
+    its left touches the post's right
+    its front is level with the post's front
+    its bottom is 50 mm above the post's bottom
+    cut window: a box, 260 mm wide, 400 mm high
+      it is centred on the panel, left to right
+      its top is 200 mm below the panel's top
+      its front is 10 mm in front of the panel's front
+      its back is 10 mm behind the panel's back
+    hinged to the post: about its front left edge, its right moving front
+      called angle 1, from 0° to 90°
+
+  part panel 2: a box, panel width wide, 30 mm deep, panel height high
+    its left touches panel 1's right
+    its front, back, top and bottom are level with panel 1's
+    cut window: a box, 260 mm wide, 400 mm high
+      it is centred on the panel, left to right
+      its top is 200 mm below the panel's top
+      its front is 10 mm in front of the panel's front
+      its back is 10 mm behind the panel's back
+    hinged to panel 1: about its back left edge, its right moving back
+      called angle 2, from 0° to 180°
+
+  part panel 3: a box, panel width wide, 30 mm deep, panel height high
+    its left touches panel 2's right
+    its front, back, top and bottom are level with panel 2's
+    cut window: a box, 260 mm wide, 400 mm high
+      it is centred on the panel, left to right
+      its top is 200 mm below the panel's top
+      its front is 10 mm in front of the panel's front
+      its back is 10 mm behind the panel's back
+    hinged to panel 2: about its front left edge, its right moving front
+      called angle 3, from 0° to 180°
+
+  part knob: a ball, 40 mm across
+    it touches the middle of panel 3's right
+    fixed to panel 3
+
+  must hold:
+    no parts float
+    no parts overlap, at every angle 1
+    no parts overlap, at every angle 2
+    no parts overlap, at every angle 3

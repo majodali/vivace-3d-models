@@ -47,6 +47,7 @@ const cases: Record<string, [what: string, source: string, told: string[]][]> = 
     ["about an edge it cannot rise from", box.replace("top back edge", "top front edge"), ["not sound", "lid's front does not start to move up when it turns about body's top front edge. [line 20]"]],
     ["no edge", box.replace("top back edge", "top bottom edge"), ["A top and a bottom do not meet in an edge. [line 20]"]],
     ["nobody's edge", box.replace("the body's top back edge", "the top back edge"), [`"the top back edge" does not say whose edge it is. Say "the body's top back edge", or "its top back edge". [line 20]`]],
+    ["front for to the front", box.replace("its front moving up", "its top moving front"), [`A side moves "to the front": write "hinged to the body: about the body's top back edge, its top moving to the front". [line 20]`]],
     ["not called anything", box.replace(/      called.*\n/, ""), [`A hinge needs one line beneath it, with what its angle is called and how far it goes: "called lid angle, from 0° to 100°". [line 20]`]],
     ["never at 0°", box.replace("from 0° to", "from 10° to"), ["The relations say where a part is at 0°, so a hinge goes from 0° or less to 0° or more. [line 21]"]],
     ["to nobody", box.replace("hinged to the body", "hinged to the boddy"), ["cannot be read", `There is no part called "boddy". Is it "body" that is meant? [line 20]`]],
@@ -134,7 +135,7 @@ test("with --at, what is told is where everything is once it has turned", () => 
   lid: 218 mm wide, 9 mm deep, 138 mm high; 0 mm from the left, 154 mm from the front, 89 mm up
   knob: 16 mm wide, 16 mm deep, 16 mm high; 101 mm from the left, 150.5 mm from the front, 227 mm up`);
   assert.match(at("examples/keepsake-box.3d", "lid angle 45 degrees").text, /lid: .* {3}\(the box round it, as it is turned\)/);
-  assert.match(at("trials/comparison-2/key/models/screen.3d", "angle 1 0°", "angle 2 180°").text, /At angle 1 0° and angle 2 180°\n[\s\S]*post and panel 3 overlap here\./);
+  assert.match(at("trials/comparison-2/key/models/screen.3d", "angle 1 0°", "angle 2 180°").text, /^Screen: sound, but at angle 1 0° and angle 2 180° parts overlap\n[\s\S]*\nAt angle 1 0° and angle 2 180°\n {2}NO {3}post and panel 3 overlap, by about 30 mm\.\n {2}overall/);
   assert.deepEqual(at("examples/keepsake-box.3d", "lid angle 145°"), { code: 2, text: "lid angle goes from 0° to 100°, so it is never 145°.\n" });
   assert.deepEqual(at("examples/keepsake-box.3d", "lid 45°"), { code: 2, text: `Keepsake box has no hinge angle called "lid". It has lid angle.\n` });
   assert.deepEqual(at("examples/keepsake-box.3d", "wide open"), { code: 2, text: `"wide open" is not an angle. Write --at "lid angle 45°".\n` });
