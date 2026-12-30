@@ -41,7 +41,7 @@ model Desk lamp
     hinged to upper: about the head, its bottom moving to the front
       called tilt, from -150° to 150°
 
-  may overlap: post, lower tube, upper tube, shade
+  may overlap: post with lower tube, lower tube with upper tube, upper tube with shade
     because: the joints between them are left out
 
   pose reading:
@@ -49,7 +49,7 @@ model Desk lamp
     the head is 250 mm above the shoulder
     the shade's bottom faces down
     bend is more than 0°
-      because: without it there are two answers, with the elbow high or low
+      because: the elbow is then high; there is a second answer, with the elbow low
 
   must hold:
     the middle of mass is above the base, at every lean, bend and tilt

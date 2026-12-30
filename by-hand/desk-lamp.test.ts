@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { between, cone, cut, cylinder, deg, mass, middleOf, plus, rad, says, turned, volume, type V } from "./kernel.ts";
+import { between, cone, cut, cylinder, deg, mass, middleOf, overlap, plus, rad, says, turned, volume, type V } from "./kernel.ts";
 
 const lower = 320, upper = 280;
 const shoulder: V = [0, 0, 50];
@@ -49,6 +49,20 @@ test("pose reading: two answers in range, and one with bend more than 0°", () =
   says("104.2", reading!.tilt);
   const hung = turned(shade, reading!.lean + reading!.bend - reading!.tilt, [0, 0, 0], [1, 0, 0]);
   says("190", hung.boundingBox.bounds[0][2] + 300);
+});
+test("only the pairs that are excused overlap, at the start and at reading; folded up, another does", () => {
+  const overlapping = (lean: number, bend: number, tilt: number) => {
+    const elbow = plus(shoulder, along(lean, lower));
+    const head = plus(elbow, along(lean + bend, upper));
+    const hung = turned(shade, lean + bend - tilt, [0, 0, 0], [1, 0, 0]).translate(head);
+    const parts = Object.entries({ base, post, lower: between(12, shoulder, elbow), upper: between(12, elbow, head), shade: hung });
+    return parts.flatMap(([a, one], i) =>
+      parts.slice(i + 1).filter(([, two]) => overlap(one, two) > 1e-3).map(([b]) => `${a} ${b}`));
+  };
+  const excused = ["post lower", "lower upper", "upper shade"];
+  const { lean, bend, tilt } = reach(300, 250)[0]!;
+  for (const pair of [...overlapping(0, 0, 0), ...overlapping(lean, bend, tilt)]) assert.ok(excused.includes(pair), pair);
+  assert.ok(overlapping(0, 150, 150).includes("base shade"));
 });
 test("mass", () => says("3.61", kg));
 test("the middle of mass is above the base, every 5° of each joint", () => {

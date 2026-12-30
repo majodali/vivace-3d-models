@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bookshelf } from "./bookshelf.ts";
-import { mass, overall, overlap, says } from "./kernel.ts";
+import { gap as apart, mass, overall, overlap, says } from "./kernel.ts";
 
 test("as given", () => {
   const { gap, parts } = bookshelf();
@@ -24,4 +24,9 @@ test("cut list", () => {
     rows.set(key, (rows.get(key) ?? 0) + 1);
   }
   assert.deepEqual([...rows], [["1800 x 280 x 18", 2], ["764 x 280 x 18", 5], ["1800 x 800 x 6", 1]]);
+});
+test("its parts touch in loops, so it cannot be pulled apart", () => {
+  const { parts } = bookshelf();
+  const touch = parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => apart(a.solid, b.solid) < 1e-6));
+  assert.ok(touch.length > parts.length - 1); // more contacts than a tree has
 });

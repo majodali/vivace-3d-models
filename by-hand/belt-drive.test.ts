@@ -17,3 +17,8 @@ test("the distance that a belt of 610 mm gives", () => {
   says("169.1", deg(small));
   says("208.8", straight);
 });
+test("a crossed belt of that length is tight too, at another distance", () => {
+  const c = 201.8;
+  const b = Math.asin((R + r) / c);
+  assert.ok(Math.abs(2 * c * Math.cos(b) + (R + r) * (Math.PI + 2 * b) - 610) < 0.1);
+});

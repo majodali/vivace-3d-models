@@ -20,7 +20,7 @@ model Garden fence
 
   part rail {n}, for each post but the last: a cylinder, 40 mm across, from hold {n} to hold {n + 1}
 
-  may overlap: each rail, the posts at its ends, the next rail
+  may overlap: each rail with the posts at its ends, each rail with the next
     because: rails are let into the posts
 
   expect:

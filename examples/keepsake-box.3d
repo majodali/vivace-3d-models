@@ -7,27 +7,27 @@ model Keepsake box
     inside width: 200 mm
     inside depth: 120 mm
     inside height: 80 mm
-    wall: 9 mm
+    wall thickness: 9 mm
 
   part body: a box
     cut hollow: a box, inside width wide, inside depth deep, inside height high
-      it is wall inside the body's left, right, front, back and bottom
+      it is wall thickness inside the body's left, right, front, back and bottom
       its top is level with the body's top
 
-  part lid: a box, wall high
+  part lid: a box, wall thickness high
     its bottom touches the body's top
     its left, right, front and back are level with the body's
     hinged to the body: about the body's top back edge, its front moving up
-      called opening, from 0° to 100°
+      called lid angle, from 0° to 100°
 
   part knob: a ball, 16 mm across
     it touches the middle of the lid's front
     fixed to the lid
 
   must hold:
-    no parts overlap, at every opening
+    no parts overlap, at every lid angle
 
   expect:
     overall: 218 mm wide, 154 mm deep, 101.5 mm high
-    at opening 90°, overall: 218 mm wide, 150.5 mm deep, 243 mm high
+    at lid angle 90°, overall: 218 mm wide, 150.5 mm deep, 243 mm high
     the body's volume is 757476 mm3

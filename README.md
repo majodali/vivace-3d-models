@@ -8,11 +8,11 @@ places. Sizes and positions that are not stated are worked out. Coordinates are
 possible and never needed.
 
 ```
-part lid: a box, wall high
+part lid: a box, wall thickness high
   its bottom touches the body's top
   its left, right, front and back are level with the body's
   hinged to the body: about the body's top back edge, its front moving up
-    called opening, from 0° to 100°
+    called lid angle, from 0° to 100°
 ```
 
 | | |

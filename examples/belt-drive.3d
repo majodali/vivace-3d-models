@@ -16,7 +16,7 @@ model Belt drive
 
   surface middle plane: a plane, halfway between the small pulley's front and back
 
-  line belt: drawn tight round the small pulley and the large pulley, in the middle plane
+  line belt: drawn tight round the small pulley and the large pulley, uncrossed, in the middle plane
     its length is belt length
 
   must hold:

@@ -56,8 +56,11 @@ relations. So a hole has an axis, and that axis can be spoken of.
 ## 4. Spaces, directions and places
 
 **Directions.** A space has six: right and left, back and front, up and down.
-(As coordinates, right, back and up are the positive x, y and z.) An element
-faces as its space does unless a relation or a joint turns it.
+Left and right are those of someone who looks at the front. (As coordinates,
+right, back and up are the positive x, y and z.) `wide` is left to right, `deep`
+is front to back, `high` is down to up, and `across` is through the middle of
+something round. An element faces as its space does unless a relation or a joint
+turns it.
 
 **Places** come with the shape:
 
@@ -95,6 +98,12 @@ The same sentence can be used in three ways. Where it stands says which.
 front of you, and is right to the digits written. `refused:` gives a version
 that a check should turn down, and the reason.
 
+A pattern `for every 2 m along a line` starts at the line's start. If the last step
+does not come out at the end, that is reported, not hidden.
+
+A model made from another by changing its sizes (`Low bookshelf: a Bookshelf`) keeps
+all its rules, the checks among them.
+
 ### 5.1 Relations
 
 | Said | Means |
@@ -105,7 +114,7 @@ that a check should turn down, and the reason.
 | `A is 9 mm inside B's left` | A's left is so far in from B's left. With several sides, each to each. Also outside |
 | `A is centred on B, left to right` | Their middles are level in that direction |
 | `P is 96 pm from Q` | So far apart, in any direction |
-| `A's front faces left` | Turned so |
+| `A's front faces left` | Turned exactly so |
 
 **A distance with no direction can have more than one answer.** If nothing
 else settles it, the model is undecided and the tool asks (G7).
@@ -126,15 +135,18 @@ anything turns. It is what the first solver should do, and it can be exact.
 | **Open** | Something is not settled: "the knob can still slide left and right" |
 | **Undecided** | There is more than one answer, and here they are |
 | **Contradiction** | These relations cannot all be so |
-| **Not sound** | A check fails |
+| **Not sound** | A check fails. The model can still be measured and looked at |
 
 Where a whole model is, and which way it faces, is not a question about it.
+
+A size that was worked out is reported with the relations that settled it.
 
 ## 6. Joints and poses
 
 - `fixed to X`: moves as X moves.
 - `hinged to X: about LINE, its PLACE moving DIRECTION, called NAME, from A to B`:
-  can turn so far, and NAME is how far it has.
+  can turn so far, and NAME is how far it has,
+  measured from where it stood against X at the start. When X moves, it goes along.
 
 An element's relations say where it is when every joint is at its start, 0°
 unless said. What it is fixed or hinged to says how it moves from there. An
@@ -143,6 +155,10 @@ element placed against something that moves must say which it is.
 A **pose** gives each joint a value, or gives relations from which the values
 are worked out. A check can be made `at` a pose, or `at every` value of a
 joint. The second is tried at many values, and the result says how many.
+
+Whether parts overlap is always looked at with every joint at its start, and in
+each named pose. In between it is looked at only if a check asks, and the result says
+if none did. `may overlap: A with B` excuses that pair and no other.
 
 ## 7. Materials, mass and appearance
 
@@ -159,7 +175,9 @@ states the second.
 ## 8. Transformations
 
 A transformation makes a model, or a table, from a model. It says what it
-keeps, and what it leaves out and why. The model it was made from is not
+keeps, and what it leaves out and why. **Between them these account for everything
+in the model:** shapes, places, materials, joints and checks. One that is silent
+about any of these is refused. The model it was made from is not
 changed. A cutaway and an exploded view are transformations, and so is a cut
 list. When to use one, and to show what, is for vivace-visualization (G3).
 
@@ -174,5 +192,10 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    from files. How places are given to them is sketched only for ground.
 4. **How much an author can define**: a new shape word, a new relation, a new
    joint. "Every word is defined in the core's terms" (G11) needs a way to do so.
-5. **A model whose parts are models** has checks of its own and theirs. Which
+5. **Whose left?** Left is that of someone looking at the front (§4), as with a
+   cupboard. For a car, a chair or a person, left is commonly their own, which is
+   the other side.
+6. **`level with`** is said of heights, and also of sides that are flush. No reader
+   was misled, but "level with the room's front" sounds like a height.
+7. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?

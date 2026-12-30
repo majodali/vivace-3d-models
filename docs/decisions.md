@@ -73,7 +73,7 @@ has forces and time. They exchange documents in a stated form.
 
 Claims that are checked, constraints that are solved, and rules that
 generate. *Names chosen since, open to correction:* **checks**,
-**relations** and **patterns** ([model.md §5](model.md#5-rules-checks-relations-patterns)).
+**relations** and **patterns** ([model.md, section 5](model.md#5-rules-checks-relations-patterns)).
 
 ## G10. Construction by joining, common parts and cutting
 

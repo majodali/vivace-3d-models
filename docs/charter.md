@@ -61,7 +61,7 @@ What these produce can still be represented here, as a path or a pose.
 | R7 | A model does not depend on an engine. This is tested by running examples on two | [by-hand/engines.test.ts](../by-hand/engines.test.ts) |
 | R8 | Every length and angle has a unit, and a result does not depend on scale or on distance from an origin | Water molecule; Garden fence |
 | R9 | Things that take up space are told apart from things that do not | Bar magnet; Reading corner |
-| R10 | A result says what it rests on: worked out exactly, worked out within a stated error, or tried at so many positions | Keepsake box, "at every opening" |
+| R10 | A result says what it rests on: worked out exactly, worked out within a stated error, or tried at so many positions | Keepsake box, "at every lid angle" |
 | R11 | A failure is written in the author's terms: the model's own names, and what would repair it where that is known | Bookshelf with 8 shelves |
 | R12 | Shapes can come from a file or a formula, with named places given to them here | Garden fence; Bar magnet |
 | R13 | A model can be used in another, changed only in the sizes it offers | Reading corner |
@@ -75,8 +75,9 @@ What these produce can still be represented here, as a path or a pose.
 3. A prototype in TypeScript, one example at a time, from text to checks
    to a view that can be turned round.
 4. A comparison: whether agents build more accurately with this than with
-   [CadQuery](https://github.com/CadQuery/cadquery). It needs the reader
-   of step 3, since a model nobody can run cannot be marked.
+   [CadQuery](https://github.com/CadQuery/cadquery). *Proposed here, after the
+   first slice of step 3;* G12 has it before. A model that nothing can run cannot
+   be marked.
 
 Taken from Vivace's practice: a concept enters the core when an example
 needs it and stays when a second uses it; a text with two readings is

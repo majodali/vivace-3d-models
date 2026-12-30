@@ -2,23 +2,23 @@
 # and what a renderer needs to make a picture of it.
 
 model Reading corner
-  about: a small room with a chair by the window and a bookshelf against the wall
+  about: a small room with a chair beside the window and a bookshelf against the wall
 
   sizes:
-    wall: 120 mm
+    wall thickness: 120 mm
 
   to be decided:
-    which armchair: until then a box of its size stands in for it
+    which armchair: until then the chair is a box of about its size
 
   zone room: a box, 3.6 m wide, 3 m deep, 2.4 m high
 
   part floor: a box, 100 mm high
     its top is level with the room's bottom
-    it is wall outside the room's left, right, front and back
+    it is wall thickness outside the room's left, right, front and back
 
   part walls: a box
     its top and bottom are level with the room's
-    it is wall outside the room's left, right, front and back
+    it is wall thickness outside the room's left, right, front and back
     cut the room
     cut doorway: a box, 900 mm wide, 2050 mm high
       its left is 300 mm inside the room's left
@@ -34,7 +34,7 @@ model Reading corner
     it is 5 mm inside the doorway's top and bottom
     its back is level with the room's front
     hinged to the walls: about its left back edge, its right moving to the back
-      called opening, from 0° to 90°
+      called door angle, from 0° to 90°
 
   part chair: a box, 750 mm wide, 750 mm deep, 900 mm high
     its bottom touches the floor's top
@@ -65,8 +65,8 @@ model Reading corner
     it looks at the middle of the chair
 
   must hold:
-    no parts overlap, at every opening
-    at opening 90°, no part is in the walkway
+    no parts overlap, at every door angle
+    at door angle 90°, no part is in the walkway
     the area of the window's front is at least 10% of the area of the room's bottom
       because: daylight
     the chair is at least 800 mm from the shelf
