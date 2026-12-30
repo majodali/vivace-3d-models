@@ -1,0 +1,60 @@
+# A chain of joints, built on points and lines. A pose is stated by what it reaches,
+# and the settings of the joints are worked out.
+
+model Desk lamp
+  about: two arms and a shade on a heavy base
+
+  sizes:
+    lower arm: 320 mm
+    upper arm: 280 mm
+
+  part base: a cylinder, 160 mm across, 20 mm high, standing
+    made of: steel, 7850 kg/m3
+
+  point shoulder: 30 mm above the middle of the base's top
+
+  line lower: lower arm long, straight up from the shoulder
+    hinged to the base: about the shoulder, its end moving to the front
+      called lean, from 0° to 100°
+  point elbow: the end of lower
+
+  line upper: upper arm long, straight up from the elbow
+    hinged to lower: about the elbow, its end moving to the front
+      called bend, from -150° to 150°
+  point head: the end of upper
+
+  part post: a cylinder, 16 mm across, from the middle of the base's top to the shoulder
+    made of: steel, 7850 kg/m3
+  part lower tube: a cylinder, 12 mm across, along lower
+    made of: aluminium, 2700 kg/m3
+    fixed to lower
+  part upper tube: a cylinder, 12 mm across, along upper
+    made of: aluminium, 2700 kg/m3
+    fixed to upper
+
+  part shade: a cone, 60 mm across at the top, 140 mm across at the bottom, 110 mm high, standing
+    made of: aluminium, 2700 kg/m3
+    cut inside: a cone, 56 mm across at the top, 136 mm across at the bottom, 108 mm high, standing
+      its bottom is level with the shade's bottom
+      its axis is the shade's axis
+    the middle of its top is at the head
+    hinged to upper: about the head, its bottom moving to the front
+      called tilt, from -150° to 150°
+
+  may overlap: post, lower tube, upper tube, shade
+    because: the joints between them are left out
+
+  pose reading:
+    the head is 300 mm in front of the shoulder
+    the head is 250 mm above the shoulder
+    the shade's bottom faces down
+    bend is more than 0°
+      because: without it there are two answers, with the elbow high or low
+
+  must hold:
+    the middle of mass is above the base, at every lean, bend and tilt
+
+  expect:
+    at reading: lean is 5.1°, bend is 99.1°, tilt is 104.2°
+    at reading, the shade's bottom is 190 mm above the base's bottom
+    mass is 3.61 kg

@@ -1,0 +1,19 @@
+# Lines that are nothing solid, and were worked out elsewhere. They carry a value.
+
+model Bar magnet
+  about: a magnet and some lines of its field, as a simulation would give them back
+
+  part magnet: a box, 20 mm wide, 10 mm deep, 60 mm high
+    looks: red above its middle, blue below
+
+  lines field line {line}: from bar-magnet-field.csv, in mm
+    places: right, back and up of the middle of the magnet
+    carries strength, in mT
+
+  must hold:
+    each field line crosses the magnet's surface twice
+    no field line meets another outside the magnet
+
+  expect:
+    field lines: 8
+    outside the magnet, strength is most at the magnet's top

@@ -1,0 +1,35 @@
+# One part made by construction: shapes added, kept within, cut and rounded.
+# The shapes used to make it take up no space of their own.
+
+model Shelf bracket
+  about: an angle of steel with an arched top, two bolt holes and a fixing hole
+
+  sizes:
+    thick: 5 mm
+
+  made of: steel, 7850 kg/m3
+
+  part bracket:
+    start with foot: a box, 60 mm wide, 50 mm deep, thick high
+    add upright: a box, thick deep, 40 mm high
+      its left, right, back and bottom are level with the foot's
+    keep within arch: a cylinder, 80 mm across, lying front to back, endless
+      its axis is centred on the foot, left to right
+      its top is level with the upright's top
+    cut bolt hole {side}, for side in left, right: a cylinder, 6.6 mm across, standing, endless
+      its axis is 12 mm inside the foot's {side}
+      its axis is 15 mm inside the foot's front
+      allowance: 0 to +0.2 mm across
+    cut fixing hole: a cylinder, 8.4 mm across, lying front to back, endless
+      its axis is centred on the foot, left to right
+      its axis is 25 mm above the foot's bottom
+    round the edge where the foot's top meets the upright's front: 4 mm
+
+  must hold:
+    each bolt hole's side is at least 8 mm inside the foot's left, right and front, at every allowance
+
+  expect:
+    overall: 60 mm wide, 50 mm deep, 40 mm high
+    the bracket's volume is 23839.9 mm3
+    the bracket's surface is 11050.5 mm2
+    mass is 187 g

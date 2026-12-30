@@ -1,0 +1,77 @@
+# A room, with spaces that must be kept clear, another model placed in it,
+# and what a renderer needs to make a picture of it.
+
+model Reading corner
+  about: a small room with a chair by the window and a bookshelf against the wall
+
+  sizes:
+    wall: 120 mm
+
+  to be decided:
+    which armchair: until then a box of its size stands in for it
+
+  zone room: a box, 3.6 m wide, 3 m deep, 2.4 m high
+
+  part floor: a box, 100 mm high
+    its top is level with the room's bottom
+    it is wall outside the room's left, right, front and back
+
+  part walls: a box
+    its top and bottom are level with the room's
+    it is wall outside the room's left, right, front and back
+    cut the room
+    cut doorway: a box, 900 mm wide, 2050 mm high
+      its left is 300 mm inside the room's left
+      its bottom is level with the room's bottom
+      its front and back are level with the walls' front and the room's front
+    cut window: a box, 1200 mm wide, 1200 mm high
+      it is centred on the room, left to right
+      its bottom is 900 mm above the room's bottom
+      its front and back are level with the room's back and the walls' back
+
+  part door: a box, 40 mm deep
+    it is 3 mm inside the doorway's left and right
+    it is 5 mm inside the doorway's top and bottom
+    its back is level with the room's front
+    hinged to the walls: about its left back edge, its right moving to the back
+      called opening, from 0° to 90°
+
+  part chair: a box, 750 mm wide, 750 mm deep, 900 mm high
+    its bottom touches the floor's top
+    its left is 300 mm inside the room's left
+    its back is 400 mm inside the room's back
+    looks: dark green, soft
+
+  model shelf: a Bookshelf
+    with width: 900 mm
+    its front faces left
+    its bottom touches the floor's top
+    its back touches the room's right
+    its left is 100 mm inside the room's back
+
+  zone walkway: a box, 800 mm wide, 2 m high
+    it is centred on the doorway, left to right
+    its bottom is level with the room's bottom
+    its front is level with the room's front
+    its back is level with the chair's front
+
+  light bulb: at a point, 800 lm, 2700 K
+    it is 300 mm below the room's top
+    it is centred on the chair, left to right and front to back
+
+  viewpoint from the door: 65° wide
+    it is 1.6 m above the room's bottom
+    it is centred on the doorway, left to right, and level with the room's front
+    it looks at the middle of the chair
+
+  must hold:
+    no parts overlap, at every opening
+    at opening 90°, no part is in the walkway
+    the area of the window's front is at least 10% of the area of the room's bottom
+      because: daylight
+    the chair is at least 800 mm from the shelf
+
+  expect:
+    the room's volume is 25.92 m3
+    the area of the window's front is 13.3% of the area of the room's bottom
+    the chair is 2264 mm from the shelf

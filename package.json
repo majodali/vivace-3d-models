@@ -1,0 +1,22 @@
+{
+  "name": "vivace-3d-models",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"by-hand/*.test.ts\"",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "manifold-3d": "4.0.0",
+    "replicad": "1.2.2",
+    "replicad-opencascadejs": "1.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,28 @@
+# Tangent lines, a closed line, and a distance that is worked out from a length.
+
+model Belt drive
+  about: two pulleys and the belt round them
+
+  sizes:
+    belt length: 610 mm
+    shaft distance: worked out
+
+  part small pulley: a cylinder, 40 mm across, 12 mm long, lying front to back
+
+  part large pulley: a cylinder, 80 mm across, 12 mm long, lying front to back
+    its front is level with the small pulley's front
+    its axis is shaft distance right of the small pulley's axis
+    its axis is level with the small pulley's axis
+
+  surface middle plane: a plane, halfway between the small pulley's front and back
+
+  line belt: drawn tight round the small pulley and the large pulley, in the middle plane
+    its length is belt length
+
+  must hold:
+    the belt lies against at least 120° of the small pulley
+
+  expect:
+    shaft distance is 209.8 mm
+    the belt lies against 169.1° of the small pulley
+    each straight stretch of the belt is 208.8 mm long

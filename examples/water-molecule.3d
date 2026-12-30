@@ -1,0 +1,28 @@
+# Very small, and with nothing in it that takes up space as a part does.
+
+model Water molecule
+  about: where the three atoms are, and the room each keeps from others
+
+  sizes:
+    bond length: 95.84 pm
+    bond angle: 104.45°
+
+  point O
+  point H1: bond length from O
+  point H2: bond length from O
+
+  line bond {n}, for n from 1 to 2: straight from O to H{n}
+
+  relations:
+    the angle between bond 1 and bond 2 is bond angle
+
+  zone oxygen: a ball, 304 pm across
+    its middle is at O
+  zone hydrogen {n}, for n from 1 to 2: a ball, 240 pm across
+    its middle is at H{n}
+
+  volume whole: oxygen, hydrogen 1 and hydrogen 2 joined
+
+  expect:
+    H1 is 151.5 pm from H2
+    the whole's volume is 19.31 million pm3

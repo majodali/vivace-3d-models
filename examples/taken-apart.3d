@@ -1,0 +1,59 @@
+# Transformations: other models, and a table, made from models that are there.
+# Each says what it keeps, and what it leaves out and why.
+
+transformation Cut list
+  from: a model whose parts are all boxes
+  to: a table
+  one row for each size and material of part
+    count: how many parts are of that size and material
+    long, wide, thick: its sizes, largest first
+    made of: its material
+  kept: the size, material and number of the parts
+  left out: where each part goes
+    because: a saw does not need it
+  refused:
+    from Shelf bracket
+      because: the bracket is not a box
+
+table Boards for the bookshelf: Cut list, from Bookshelf
+  expect:
+    | count | long    | wide   | thick | made of |
+    | 2     | 1800 mm | 280 mm | 18 mm | pine    |
+    | 5     | 764 mm  | 280 mm | 18 mm | pine    |
+    | 1     | 1800 mm | 800 mm | 6 mm  | pine    |
+
+transformation Cut away
+  from: any model
+  to: a model
+  given:
+    surface knife: a plane
+  each part is cut by everything in front of the knife
+  each surface the knife makes is marked as a cut surface
+  kept: what is behind the knife, where it is, and what it is made of
+  left out: what is in front of the knife
+    because: it hides the inside
+
+model Box, cut away: Cut away, from Keepsake box
+  with knife: halfway between the body's front and back
+  expect:
+    the body's volume is 378738 mm3
+    the cut surfaces are 5364 mm2 together
+
+transformation Pull apart
+  from: any model
+  to: a model
+  given:
+    distance: a length
+  the first part stays where it is
+  each other part moves by distance away from the part it was placed against, straight out from where they touch
+  a part placed against one that moves goes with it, and then moves away from it
+  kept: the parts, their shapes, and which way each faces
+  left out: what touches what
+    because: the gaps are there to show it
+
+model Box, pulled apart: Pull apart, from Keepsake box
+  with distance: 60 mm
+  expect:
+    the lid's bottom is 60 mm above the body's top
+    the knob is 60 mm in front of the lid
+    overall: 218 mm wide, 214 mm deep, 161.5 mm high
