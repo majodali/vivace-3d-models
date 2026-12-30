@@ -85,6 +85,25 @@ test("in a browser", { skip }, async (t) => {
     await at("shelves").fill("9");
     assert.match(await p.textContent("#problems"), /"shelves" can be from 3 to 7, and is given 9/);
   });
+  await t.test("a lid is opened, and shut", async () => {
+    await open("keepsake-box");
+    assert.equal(await verdict(), "sound");
+    const picture = () => p.evaluate(() => (document.querySelector("#canvas") as HTMLCanvasElement).toDataURL());
+    await p.waitForTimeout(150);
+    const shut = await picture();
+    await p.fill("#hinges input[type=number]", "70");
+    assert.equal(await p.inputValue("#hinges input[type=range]"), "70");
+    await p.waitForTimeout(150);
+    assert.notEqual(await picture(), shut);
+    assert.equal(await verdict(), "sound", "a slider moves what is drawn, and changes nothing in the model");
+    assert.equal(await p.textContent("#clash"), "");
+    await p.fill("#source", text("keepsake-box").replace("moving up", "moving down"));
+    assert.equal(await p.textContent("#clash"), "Here body and lid overlap.", "the angle is kept while the text is changed");
+    assert.equal(await verdict(), "not sound");
+    await p.click("#shut");
+    assert.equal(await p.inputValue("#hinges input[type=number]"), "0");
+    assert.equal(await p.textContent("#clash"), "");
+  });
   await t.test("whose left is told", async () => {
     await open("armchair");
     assert.match(await p.textContent("#rests"), /Left and right are its own/);

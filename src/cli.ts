@@ -62,7 +62,9 @@ if (command === "view") {
   }
   if (only && !models.some((m) => m.name === only)) stop(`There is no model called "${only}" in ${file}. It has ${models.map((m) => m.name).join(", ")}.${changes.length ? ` If "${only}" belongs to a change, put the whole change in quotes: --with "height: 900 mm".` : ""}`);
   if (changes.length && !only) only = models[0]!.name;
-  const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes));
+  // what turns is looked at by a second engine as well
+  const second = models.some((m) => m.parts.some((p) => p.joints.some((j) => j.hinge))) ? await (await import("./engines/manifold.ts")).manifold() : undefined;
+  const reports = (only ? [only] : models.map((m) => m.name)).map((name) => check(models, name, changes, second));
   console.log(reports.map((r) => tell(r, source, parts)).join("\n\n\n"));
   process.exitCode = reports.some((r) => r.verdict === "cannot be read") ? 2 : reports.every(asSaid) ? 0 : 1;
 }

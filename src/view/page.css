@@ -16,7 +16,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; height: 100%;
 #tools { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; }
 aside { overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 0 18px 28px; }
 #top { position: sticky; top: 0; z-index: 2; background: var(--panel); margin: 0 -18px; padding: 16px 18px 10px; }
-.stale #canvas, .stale #parts, .stale #part, .unread #sizes { opacity: 0.35; }
+.stale #canvas, .stale #parts, .stale #part, .unread #sizes, .stale #turning { opacity: 0.35; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 select, button, input[type="number"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
 button { cursor: pointer; }
@@ -27,11 +27,11 @@ button:hover, select:hover { border-color: var(--soft); }
 #verdict.sound { color: var(--good); }
 h2 { font-size: 13px; font-weight: 600; margin: 14px 0 6px; display: flex; justify-content: space-between; align-items: center; min-height: 26px; }
 h2 button { font-weight: 400; padding: 2px 8px; }
-#sizes { display: grid; grid-template-columns: auto minmax(60px, 1fr) 84px 26px; gap: 6px 10px; align-items: center; }
-#sizes label, #sizes .name { white-space: nowrap; }
-#sizes input[type="range"] { width: 100%; accent-color: var(--mark); margin: 0; }
-#sizes input[type="number"] { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
-#sizes .unit, .soft { color: var(--soft); }
+#sizes, #hinges { display: grid; grid-template-columns: auto minmax(60px, 1fr) 84px 26px; gap: 6px 10px; align-items: center; }
+#sizes label, #sizes .name, #hinges label { white-space: nowrap; }
+#sizes input[type="range"], #hinges input[type="range"] { width: 100%; accent-color: var(--mark); margin: 0; }
+#sizes input[type="number"], #hinges input[type="number"] { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+#sizes .unit, #hinges .unit, .soft { color: var(--soft); }
 #sizes .out { grid-column: 2 / 4; text-align: right; font-variant-numeric: tabular-nums; padding-right: 10px; }
 .changed { color: var(--mark); font-weight: 600; }
 ul { list-style: none; margin: 0; padding: 0; }
@@ -62,6 +62,6 @@ a.at:hover { text-decoration: underline; }
 @media (max-width: 860px) {
   main { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
   aside { border-left: 0; border-top: 1px solid var(--line); }
-  #source, #sizes input[type="number"], select { font-size: 16px; }
+  #source, #sizes input[type="number"], #hinges input[type="number"], select { font-size: 16px; }
   #text { font-size: 16px; line-height: 24px; } #lines span { min-height: 24px; }
 }

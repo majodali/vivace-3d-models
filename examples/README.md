@@ -1,8 +1,8 @@
 # Examples
 
 Eleven models in a sketched notation ([docs/model.md](../docs/model.md)), chosen to
-pull the core in different directions. The prototype reads the Bookshelf and the
-Armchair ([docs/reference.md](../docs/reference.md)). Every number under
+pull the core in different directions. The prototype reads the Bookshelf, the
+Armchair and the Keepsake box ([docs/reference.md](../docs/reference.md)). Every number under
 `expect:` and `refused:` is checked by building the model by hand
 ([by-hand/](../by-hand/)).
 

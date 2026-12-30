@@ -33,6 +33,8 @@ export type Compare = "is" | "is at least" | "is at most" | "is more than" | "is
 export type Sentence =
   | { form: "level"; pairs: [Place, Place][] }
   | { form: "touches"; a: Place; b: Place }
+  /** A ball, against the middle of a side. */
+  | { form: "touches middle"; a: string; b: Place }
   | { form: "apart"; a: Place; how: Compare; by: Term; direction: Direction; b: Place }
   /** So far that way, and it is not said how far: "is behind" is not level. */
   | { form: "beyond"; a: Place; direction: Direction; b: Place }
@@ -52,6 +54,10 @@ export interface Names {
   size(name: string): boolean;
   /** Every name there is, to tell which one was meant. */
   all?: { parts: string[]; sizes: string[] };
+  /** Is it a ball? */
+  round?(name: string): boolean;
+  /** Is it cut away, so that its sides face into it? */
+  hollow?(name: string): boolean;
   /** What "its" and "it" are, beneath a part. */
   its?: string;
 }
@@ -95,7 +101,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const starts = (phrase: string) => phrase.split(" ").every((w, k) => after[k] === w) && after.slice(phrase.split(" ").length);
     const is = starts("is") || starts("are");
     const touching = starts("touches") || starts("touch");
-    if (touching) add(touches(before, touching));
+    if (touching) add(touching.slice(0, 3).join(" ") === "the middle of" ? touchesMiddle(before, touching.slice(3)) : touches(before, touching));
     if (!is) continue;
     const level = after.slice(1, 3).join(" ") === "level with" && after.slice(3);
     if (level) { add(levelWith(before, level)); continue; }
@@ -182,9 +188,21 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   function touches(a: string[], b: string[]): Sentence | undefined {
     const [p, q] = [one(a, 1), one(b, 2)];
     if (!p || !q) return undefined;
-    if (axisOf[p.side] !== axisOf[q.side] || p.side === q.side)
+    const [inA, inB] = [names.hollow?.(p.of), names.hollow?.(q.of)];
+    if (inA && inB) return notes.tell(5, `both are cut away, so there is nothing there to touch. Say "is level with".`);
+    if (inA || inB) {
+      const [hole, other] = inA ? [p, q] : [q, p];
+      if (p.side !== q.side) return notes.tell(5, `${hole.of} is cut away, so what stands in it touches its ${hole.side} with a ${hole.side}, and not with a ${other.side}.`);
+    } else if (axisOf[p.side] !== axisOf[q.side] || p.side === q.side)
       return notes.tell(5, `a ${p.side} cannot touch a ${q.side} from outside. Sides that touch face each other, as a top and a bottom do.`);
     return { form: "touches", a: p, b: q };
+  }
+
+  function touchesMiddle(a: string[], b: string[]): Sentence | undefined {
+    const [p, q] = [part(a, 1), one(b, 2)];
+    if (!p || !q) return undefined;
+    if (!names.round?.(p)) return notes.tell(5, `${p} is a box, so more than one of its places could be there. Say which side touches, and what it is centred on.`);
+    return { form: "touches middle", a: p, b: q };
   }
 
   function levelWith(a: string[], b: string[]): Sentence | undefined {
@@ -270,6 +288,22 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   }
 }
 
+/** The parts and cuts that a sentence speaks of by name. */
+export function spokenOf(s: Sentence): string[] {
+  const of = (): string[] => {
+    switch (s.form) {
+      case "level": case "inset": return s.pairs.flat().map((p) => p.of);
+      case "touches": case "apart": case "beyond": return [s.a.of, s.b.of];
+      case "touches middle": return [s.a, s.b.of];
+      case "away": case "centred": return [s.a, s.b];
+      case "long": return s.of ? [s.of] : [];
+      case "compare": return [s.a, s.b].flatMap((t) => (t.is === "volume" ? [t.of] : []));
+      case "no overlap": case "no float": return [];
+    }
+  };
+  return [...new Set(of())];
+}
+
 const key = (s: Sentence): string => tell(s);
 export const sayPlace = (p: Place): string => `${p.of}'s ${p.side}`;
 export const sayTerm = (t: Term): string =>
@@ -280,6 +314,7 @@ export function tell(s: Sentence): string {
   switch (s.form) {
     case "level": return s.pairs.map(([a, b]) => `${sayPlace(a)} is level with ${sayPlace(b)}`).join("; ");
     case "touches": return `${sayPlace(s.a)} touches ${sayPlace(s.b)}`;
+    case "touches middle": return `${s.a} touches the middle of ${sayPlace(s.b)}`;
     case "apart": return `${sayPlace(s.a)} ${s.how} (${sayTerm(s.by)}) ${s.direction} ${sayPlace(s.b)}`;
     case "beyond": return `${sayPlace(s.a)} is ${s.direction} ${sayPlace(s.b)}`;
     case "away": return `${s.a} ${s.how} (${sayTerm(s.by)}) from ${s.b}`;

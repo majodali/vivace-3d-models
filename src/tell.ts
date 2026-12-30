@@ -1,6 +1,6 @@
 // A report as text.
 
-import { type Checked, type Report, sayChanges, sayOverall } from "./check.ts";
+import { type Checked, type Report, sayBox, sayChanges, sayOverall } from "./check.ts";
 import type { Problem } from "./outline.ts";
 import { say } from "./units.ts";
 import { axes, endOf } from "./work.ts";
@@ -33,11 +33,11 @@ export function tell(r: Report, source: string, parts = false): string {
   if (w && r.model && parts) {
     const first = endOf("left", r.model.left) === 0 ? "left" : "right";
     out.push("", `Parts, from the front, bottom and ${first} of it all`);
-    for (const { part, box } of w.parts) {
-      const long = axes.map((x, i) => `${say(box[x][1].sub(box[x][0]), "mm")} ${["wide", "deep", "high"][i]}`).join(", ");
-      const at = axes.map((x, i) => `${say(box[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ");
-      out.push(`  ${part.name}: ${long}; ${at}`);
-    }
+    for (const { part, box, cuts } of w.parts)
+      for (const s of [{ shape: part, box }, ...cuts]) {
+        const at = axes.map((x, i) => `${say(s.box[x][0], "mm")} ${[`from the ${first}`, "from the front", "up"][i]}`).join(", ");
+        out.push(`  ${s.shape.name}${s.shape === part ? "" : `, cut from ${part.name}`}: ${s.shape.ball ? `${say(s.box.x[1].sub(s.box.x[0]), "mm")} across` : sayBox(s.box, "mm")}; ${at}`);
+      }
   }
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
   if (r.expected.length) out.push("", "Expected", ...r.expected.map(tried));
@@ -47,6 +47,7 @@ export function tell(r: Report, source: string, parts = false): string {
     out.push("", "What this rests on",
       `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
       `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap.` : "There is one part, so nothing can overlap."}`,
+      ...(r.turned ? [`  Turned parts were looked at ${r.turned.looks} times, with numbers of about 15 digits.${r.turned.second ? ` ${r.turned.second}, which shares no code with this, looked at the same and agrees.` : ""}`] : []),
       ...(r.ranges ? [`  ${r.ranges.tried} versions were tried over the ranges given: ${r.ranges.how}.`] : []),
       `  Left and right are ${r.model.left === "its own" ? "its own" : "as you face it"}${r.model.leftSaid ? "." : ", as the model does not say."}`);
   }

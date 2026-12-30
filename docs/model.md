@@ -2,7 +2,7 @@
 
 > Status: proposed. The ideas follow G1 to G12; the words and signs are a
 > sketch, made to test the ideas on ten [examples](../examples/README.md).
-> Nothing reads them yet.
+> The prototype reads part of it ([reference.md](reference.md)).
 
 ## 1. The idea
 
@@ -141,6 +141,7 @@ all its rules, the checks among them.
 | Said | Means |
 |---|---|
 | `A touches B` | They meet, and neither goes into the other |
+| `A touches the middle of B` | A ball, at that one point. A box could touch it in many ways, so it says which side and what it is centred on |
 | `A is level with B` | Both lie in one plane, or on one line |
 | `A is 9 mm above B` | So far, in that direction. Also below, right of, left of, in front of, behind |
 | `A is 9 mm inside B's left` | A's left is so far in from B's left. With several sides, each to each. Also outside |

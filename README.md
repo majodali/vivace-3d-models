@@ -28,8 +28,8 @@ part lid: a box, wall thickness high
 | [by-hand/](by-hand/) | The same models built by hand, to check every number in them |
 | [trials/](trials/) | Trials with readers |
 
-The prototype reads two of the examples so far, those made only of boxes. The part above is
-from a third, which it does not read yet.
+The prototype reads three of the examples so far: the bookshelf, the armchair and the keepsake
+box, which the part above is from.
 
 ## Build
 
@@ -47,11 +47,11 @@ npm run types
 node src/cli.ts check examples/bookshelf.3d
 ```
 ```bash
-node src/cli.ts view examples/bookshelf.3d -o bookshelf.html
+node src/cli.ts view examples/keepsake-box.3d -o keepsake-box.html
 ```
 
-The second writes a page to open in a browser. Change a size or the text, and the model is
-worked out again.
+The second writes a page to open in a browser. Change a size or the text, or open the lid, and
+the model is worked out again.
 
 ## Licence
 

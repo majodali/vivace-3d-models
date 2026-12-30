@@ -95,3 +95,25 @@ and it came out because the builders took care to say so.
 Steps with nothing under them, and a table resting on its rails with its legs in the air, are
 sound: everything is settled, and nothing overlaps. Two of three builders pointed at this. A
 model can now ask for it, `no parts float` (G17), and it is for the author to ask (G18).
+
+## F13. Most of a hinge needs no engine
+
+A quarter turn of a box is a box, so the Keepsake box at 90° is worked out exactly, as everything at 0° is.
+For the angles between, two boxes are apart if one of 15 directions shows them apart, and
+a box with a box cut from it is a few boxes. So the tool's own geometry answers for every shape it
+reads so far, in a page of 670 KB with no engine in it. This ends with the first cylinder that is cut or
+turned. The interface is there for that ([engine.ts](../src/engines/engine.ts)): solids go in as they
+are described, and only numbers come back.
+
+## F14. A second engine costs little, and was put to use at once
+
+Manifold looks at the same 200 pairs of turned parts in under a tenth of a second. It can only
+say that two parts share space, not how deep, and its balls have flat faces, so what it is asked has
+to allow for that. OpenCascade was already the judge in the tests, so three engines now agree on 60
+pairs of solids turned at random.
+
+## F15. The author's sums were wrong again, and the tool's were right
+
+Three numbers written for tests of this slice were out: how far a door reaches, how deep a tin is
+with its lid up, how high the lid of the box goes. It is highest at 88° and not at 90°, since
+the knob is then right above the hinge line. All three came out at the first run.

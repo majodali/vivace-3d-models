@@ -1,11 +1,20 @@
-// Draws boxes in space. It knows nothing of the language: only names, positions and
+// Draws solids in space. It knows nothing of the language: only names, positions and
 // which way is called left.
 
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-export interface Drawn { name: string; from: [number, number, number]; to: [number, number, number]; group: number }
-export interface Shown { boxes: Drawn[]; /** Space that two parts both take up. */ wrong: Pick<Drawn, "from" | "to">[]; /** The side called right is at the greater x. */ rightIsGreater: boolean; sizes: [string, string, string] }
+export type V = [number, number, number];
+export interface Drawn {
+  name: string; group: number;
+  /** Triangles by their corners, or a ball. */
+  skin: V[] | { middle: V; radius: number };
+  /** Where it has been turned to, as three.js reads it: by rows. */
+  turn?: number[] | undefined;
+  /** It is in the way of another. */
+  clash?: boolean;
+}
+export interface Shown { parts: Drawn[]; /** Boxes of space that two parts both take up. */ wrong: { from: V; to: V }[]; /** All the space that anything can come to, for the camera. */ reach: { from: V; to: V }; /** The side called right is at the greater x. */ rightIsGreater: boolean; sizes: [string, string, string] }
 export type From = "corner" | "front" | "side" | "above";
 
 const shades = [0xd9b98a, 0xc79a63, 0xe6cfa8, 0xb98a55, 0xcfae80, 0xdcc39a];
@@ -66,20 +75,27 @@ export class Space {
     }
     this.bounds = new T.Box3();
     const ink = this.dark.matches ? 0xd5d9dc : 0x3a3f43;
-    for (const b of s.boxes) {
-      const [from, to] = [new T.Vector3(...b.from), new T.Vector3(...b.to)];
-      this.bounds.union(new T.Box3(from, to));
-      const long = to.clone().sub(from);
-      if (Math.min(long.x, long.y, long.z) <= 0) continue; // its size is told as a problem
-      const color = this.chosen === b.name ? 0x5b93e0 : shades[b.group % shades.length]!;
-      const box = new T.Mesh(new T.BoxGeometry(long.x, long.y, long.z), new T.MeshStandardMaterial({ color, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-      box.position.copy(from).add(to).multiplyScalar(0.5);
-      box.name = b.name;
-      box.castShadow = box.receiveShadow = true;
-      const edges = new T.LineSegments(new T.EdgesGeometry(box.geometry), new T.LineBasicMaterial({ color: 0x4a3d2c }));
-      edges.position.copy(box.position);
-      this.things.add(box, edges);
+    for (const p of s.parts) {
+      const turn = new T.Matrix4();
+      if (p.turn) turn.set(...(p.turn as Parameters<T.Matrix4["set"]>));
+      const ball = !Array.isArray(p.skin);
+      let geometry: T.BufferGeometry;
+      if (!Array.isArray(p.skin)) geometry = new T.SphereGeometry(p.skin.radius, 64, 32).translate(...p.skin.middle);
+      else {
+        geometry = new T.BufferGeometry().setFromPoints(p.skin.map((v) => new T.Vector3(...v)));
+        geometry.computeVertexNormals(); // no corner is shared, so each face is flat
+      }
+      geometry.applyMatrix4(turn);
+      geometry.computeBoundingBox();
+      this.bounds.union(geometry.boundingBox!);
+      const color = this.chosen === p.name ? 0x5b93e0 : p.clash ? 0xe58a7f : shades[p.group % shades.length]!;
+      const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color, roughness: ball ? 0.5 : 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      mesh.name = p.name;
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.things.add(mesh);
+      if (!ball) this.things.add(new T.LineSegments(new T.EdgesGeometry(geometry), new T.LineBasicMaterial({ color: p.clash ? 0xb3261e : 0x4a3d2c })));
     }
+    if (this.bounds.isEmpty()) this.bounds.set(new T.Vector3(...s.reach.from), new T.Vector3(...s.reach.to));
     for (const b of s.wrong) {
       // Drawn over everything, since it is mostly inside of what it is wrong with.
       const [from, to] = [new T.Vector3(...b.from), new T.Vector3(...b.to)];
@@ -141,8 +157,9 @@ export class Space {
 
   /** Moves the camera so that all of it is seen. */
   look(from: From): void {
-    const middle = this.bounds.getCenter(new T.Vector3());
-    const r = this.bounds.getSize(new T.Vector3()).length() / 2;
+    const all = this.shown ? new T.Box3(new T.Vector3(...this.shown.reach.from), new T.Vector3(...this.shown.reach.to)) : this.bounds;
+    const middle = all.getCenter(new T.Vector3());
+    const r = all.getSize(new T.Vector3()).length() / 2;
     const way = { corner: [-0.55, -1, 0.5], front: [0, -1, 0.02], side: [1, -0.001, 0.02], above: [0, -0.001, 1] }[from] as [number, number, number];
     const narrow = Math.min(1, this.camera.aspect);
     this.camera.position.copy(new T.Vector3(...way).normalize().multiplyScalar((r * 1.2) / Math.sin((this.camera.fov * Math.PI) / 360) / narrow)).add(middle);

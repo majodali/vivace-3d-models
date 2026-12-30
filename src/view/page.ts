@@ -1,13 +1,17 @@
 // The page: the text and the sizes on one side, the model on the other. The tool itself
 // runs here, so what is shown is worked out again at every change.
 
-import { check, type Checked, type Report, sayOverall } from "../check.ts";
+import { check, type Checked, type Report, sayBox, sayOverall } from "../check.ts";
+import { own } from "../engines/own.ts";
 import { Fraction } from "../fraction.ts";
+import { type Angles, roundTurned } from "../motion.ts";
 import type { Problem } from "../outline.ts";
 import { type Change, type Definition, read } from "../read.ts";
 import { readAmount, say } from "../units.ts";
 import { axes, endOf } from "../work.ts";
-import { type From, Space } from "./space.ts";
+import { type Box, longs, round } from "../solids.ts";
+import { skin } from "./skin.ts";
+import { type From, Space, type V } from "./space.ts";
 
 declare global { interface Window { model: { source: string; name: string } } }
 
@@ -25,13 +29,18 @@ const picker = $<HTMLSelectElement>("model");
 let models: Definition[] = [];
 let name = "";
 let changes: Change[] = [];
+/** How far each hinge is turned on the page. It changes what is drawn, and not the model. */
+let angles: Angles = {};
 let lit: number[] = [];
+let sizesShown = "";
+let hingesShown = "";
 let report: Report | undefined;
 let asWritten: Report | undefined;
 
 source.value = window.model.source;
 source.addEventListener("input", () => { changes = []; readText(); });
-picker.addEventListener("change", () => { name = picker.value; changes = []; asWritten = undefined; choose(undefined); work(); space.look("corner"); });
+picker.addEventListener("change", () => { name = picker.value; changes = []; angles = {}; asWritten = undefined; choose(undefined); work(); space.look("corner"); });
+$("shut").addEventListener("click", () => { angles = {}; hingesShown = ""; showHinges(); draw(); });
 $("reset").addEventListener("click", () => { changes = []; sizesShown = ""; work(); });
 document.querySelectorAll<HTMLButtonElement>("#tools button").forEach((b) => b.addEventListener("click", () => space.look(b.dataset.from as From)));
 space.onChoose = (n) => choose(n === space.chosen ? undefined : n);
@@ -63,21 +72,74 @@ function work(): void {
   else notTested();
   if (asWritten.worked) list("says", [...asWritten.expected, ...asWritten.refused.map((c) => ({ ...c, text: `refused ${c.text}` }))], "The text says nothing more.");
   showParts();
+  showHinges();
+  draw();
   const w = report.worked;
   if (w) {
-    const at = [...new Set(w.parts.map((p) => p.part.at))];
-    space.show({
-      boxes: w.parts.map((p) => ({
-        name: p.part.name, group: at.indexOf(p.part.at), 
-        from: axes.map((x) => p.box[x][0].toNumber()) as [number, number, number], to: axes.map((x) => p.box[x][1].toNumber()) as [number, number, number],
-      })),
-      wrong: report.problems.flatMap((p) => p.shared ?? []).map((b) => ({ from: axes.map((x) => b[x][0].toNumber()) as [number, number, number], to: axes.map((x) => b[x][1].toNumber()) as [number, number, number] })),
-      rightIsGreater: endOf("right", report.model!.left) === 1,
-      sizes: axes.map((x) => say(w.overall[x][1].sub(w.overall[x][0]), "mm").replace("about ", "")) as [string, string, string],
-    });
-    const own = report.model!.left === "its own";
-    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${own ? "its own" : "as you face it"}. The colours are the viewer's.${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
+    const mine = report.model!.left === "its own";
+    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${mine ? "its own" : "as you face it"}. The colours are the viewer's.${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
   }
+}
+
+function ends(b: Box): { from: V; to: V } {
+  return { from: axes.map((x) => b[x][0].toNumber()) as V, to: axes.map((x) => b[x][1].toNumber()) as V };
+}
+
+/** Everything where the hinges on the page have taken it. */
+function draw(): void {
+  const w = report?.worked;
+  if (!w) return;
+  const at = [...new Set(w.parts.map((p) => p.part.at))];
+  const { motion } = report!;
+  const turns = motion?.turns(angles) ?? (() => undefined);
+  const around = (a: Angles) => roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: motion?.turns(a)(p.part.name) })));
+  const now = around(angles);
+  // the camera stands back far enough for all that each hinge can do
+  const reach = round([w.overall, ...(motion?.hinges ?? []).flatMap((h) => Array.from({ length: 9 }, (_, i) => around({ [h.called]: h.from.add(h.to.sub(h.from).mul(new Fraction(BigInt(i), 8n))) })))]);
+  const moved = Object.values(angles).some((a) => !a.isZero());
+  const clashes = moved ? w.parts.flatMap((a, i) => w.parts.slice(i + 1).flatMap((b) => (own.into({ solid: a.solid, turn: turns(a.part.name) }, { solid: b.solid, turn: turns(b.part.name) }) ? [[a.part.name, b.part.name]] : []))) : [];
+  $("clash").textContent = clashes.length ? `Here ${clashes.slice(0, 3).map((c) => c.join(" and ")).join(", ")}${clashes.length > 3 ? ` and ${clashes.length - 3} more pairs` : ""} overlap.` : "";
+  space.show({
+    parts: w.parts.filter((p) => longs(p.box).every((l) => l.sign() > 0)).map((p) => { // one with no size is told as a problem
+      const turn = turns(p.part.name);
+      const { from, to } = ends(p.box);
+      return {
+        name: p.part.name, group: at.indexOf(p.part.at), clash: clashes.flat().includes(p.part.name),
+        skin: p.solid.ball ? { middle: from.map((f, i) => (f + to[i]!) / 2) as V, radius: (to[0] - from[0]) / 2 } : skin(p.solid),
+        turn: turn && [...turn.m.flatMap((row, i) => [...row, turn.t[i]!].map((x) => x.toNumber())), 0, 0, 0, 1],
+      };
+    }),
+    wrong: moved ? [] : report!.problems.flatMap((p) => p.shared ?? []).map(ends), reach: ends(reach),
+    rightIsGreater: endOf("right", report!.model!.left) === 1,
+    sizes: longs(now).map((l) => (l.decimal().exact ? say(l, "mm") : `${l.decimal(1).text} mm`)) as [string, string, string],
+  });
+}
+
+function showHinges(): void {
+  const hinges = report?.motion?.hinges ?? [];
+  $("turning").hidden = !hinges.length;
+  for (const called of Object.keys(angles)) if (!hinges.some((h) => h.called === called)) delete angles[called];
+  const what = JSON.stringify([name, ...hinges.map((h) => [h.called, `${h.from.toNumber()} ${h.to.toNumber()}`])]);
+  $("shut").hidden = !Object.values(angles).some((a) => !a.isZero());
+  if (what === hingesShown) return;
+  hingesShown = what;
+  $("hinges").replaceChildren(...hinges.flatMap((h, i): Node[] => {
+    const now = String(angles[h.called]?.toNumber() ?? 0);
+    const limit = { min: String(h.from.toNumber()), max: String(h.to.toNumber()), step: "1", value: now };
+    const slide = el("input", { type: "range", ...limit, id: `turn-${i}` });
+    slide.setAttribute("aria-label", h.called);
+    const type = el("input", { type: "number", ...limit, id: `angle-${i}` });
+    const set = (value: string) => {
+      const to = Fraction.read(value);
+      if (!to || to.compare(h.from) < 0 || to.compare(h.to) > 0) return;
+      angles = { ...angles, [h.called]: to };
+      $("shut").hidden = !Object.values(angles).some((a) => !a.isZero());
+      draw();
+    };
+    slide.addEventListener("input", () => { type.value = slide.value; set(slide.value); });
+    type.addEventListener("input", () => { slide.value = type.value; set(type.value); });
+    return [el("label", { htmlFor: `angle-${i}`, textContent: h.called }), slide, type, el("span", { className: "unit", textContent: "°" })];
+  }));
 }
 
 function notTested(): void {
@@ -115,7 +177,6 @@ function showLines(wrong?: Set<number>): void {
     el("span", { textContent: text || " ", className: `${lit.includes(i + 1) ? "lit" : ""} ${bad.has(i + 1) ? "wrong" : ""}` })));
 }
 
-let sizesShown = "";
 function showSizes(): void {
   const sizes = report?.model?.sizes;
   if (!sizes) return;
@@ -176,11 +237,12 @@ function showParts(): void {
   const p = parts.find((p) => p.part.name === space.chosen);
   $("part").hidden = !p;
   if (!p) return;
-  const long = axes.map((x, i) => `${say(p.box[x][1].sub(p.box[x][0]), "mm")} ${["wide", "deep", "high"][i]}`).join(", ");
+  const long = p.part.ball ? `${say(longs(p.box)[0]!, "mm")} across` : sayBox(p.box, "mm");
   const first = endOf("left", report!.model!.left) === 0 ? "left" : "right";
   const from = [`${say(p.box.x[0], "mm")} from the ${first}`, `${say(p.box.y[0], "mm")} from the front`, `${say(p.box.z[0], "mm")} up`].join(", ");
   $("part").replaceChildren(
     el("p", {}, `${p.part.name}: ${long}`), el("p", { className: "soft" }, from),
+    ...p.cuts.map((c) => el("p", { className: "soft" }, `${c.shape.name} is cut from it: ${sayBox(c.box, "mm")}`)),
     ...(p.part.madeOf ? [el("p", { className: "soft" }, p.part.madeOf.name)] : []), el("p", { className: "soft" }, "settled by ", ...where(p.from)));
 }
 

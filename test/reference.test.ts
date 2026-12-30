@@ -13,7 +13,7 @@ test("the file it shows says only what is so", () => {
   const source = /```\n(# A remark[\s\S]*?)```/.exec(doc)![1]!;
   const { models, problems } = read(source);
   assert.deepEqual(problems, []);
-  assert.deepEqual(models.map((m) => m.name), ["Rack", "Low rack"]);
+  assert.deepEqual(models.map((m) => m.name), ["Rack", "Low rack", "Tin"]);
   for (const m of models) {
     const r = check(models, m.name);
     assert.equal(r.verdict, "sound", r.problems.map((p) => p.text).join());
@@ -22,11 +22,11 @@ test("the file it shows says only what is so", () => {
 });
 
 test("each sentence it shows is read", () => {
-  const table = doc.slice(doc.indexOf("## Sentences"), doc.indexOf("In `expect:`, also"));
+  const table = doc.slice(doc.indexOf("## Sentences"), doc.indexOf("**At an angle.**"));
   const said = [...table.matchAll(/`([^`\n]*)`/g)].map((m) => m[1]!).filter((t) => /\S (is|are|touches|overlap|float)\b/.test(t));
   assert.ok(said.length >= 15);
   for (const text of said) {
-    const r = readSentence(text, { part: (n) => (["A", "B"].includes(n) ? n : undefined), size: (n) => n === "gap" });
+    const r = readSentence(text, { part: (n) => (["A", "B"].includes(n) ? n : undefined), size: (n) => n === "gap", round: () => true });
     assert.ok("sentence" in r, `${text}: ${"problem" in r ? r.problem : ""}`);
   }
 });

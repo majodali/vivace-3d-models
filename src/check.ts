@@ -1,14 +1,17 @@
 // Tests what a model claims, on the positions that were worked out.
 
-import type { Model, Overall, Rule } from "./build.ts";
+import type { Model, Overall, Pose, Rule } from "./build.ts";
 import { build } from "./build.ts";
+import type { Engine } from "./engines/engine.ts";
+import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
+import { type Angles, type Motion, motionOf, roundTurned } from "./motion.ts";
 import type { Problem } from "./outline.ts";
 import type { Change, Definition } from "./read.ts";
 import { axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
-import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, volume } from "./solids.ts";
+import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, volume } from "./solids.ts";
 import { type Amount, readAmount, say } from "./units.ts";
-import { along, axes, type Box, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
+import { along, type Box, endOf, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
 
 export interface Checked {
   text: string; at: number; holds: boolean; found: string; because?: string;
@@ -30,13 +33,18 @@ export interface Report {
   /** What the file says of this version, and whether that is right. */
   expected: Checked[];
   refused: Checked[];
+  /** Where its hinges take it. */
+  motion?: Motion;
+  /** How many times two turned parts were looked at, and the second engine that looked at the same. */
+  turned?: { looks: number; second?: string };
   /** How many versions were tried over the ranges that sizes have, and which. */
   ranges?: { tried: number; how: string };
   volume?: Fraction;
   mass?: Fraction;
 }
 
-export function check(models: Definition[], name: string, changes: Change[] = []): Report {
+/** `second` is asked everything that is asked of the tool's own engine about turned parts, and has to agree. */
+export function check(models: Definition[], name: string, changes: Change[] = [], second?: Engine): Report {
   const { model, problems } = build(models, name, changes);
   const none = { changes, mustHold: [], expected: [], refused: [] };
   if (!model) return { name, verdict: "cannot be read", problems, ...none };
@@ -46,21 +54,27 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   const w = outcome.worked;
   const value = valueOf(w);
   const differences = sums(model.left);
-  const placed = new Map(w.parts.map((p) => [p.part.name, p]));
-  const solid = (name: string) => placed.get(name)!.solid;
+  const solids = new Map<string, Solid>(w.parts.flatMap((p) => [[p.part.name, p.solid], ...p.cuts.map((c): [string, Solid] => [c.shape.name, { box: c.box, ball: false, cuts: [] }])] as [string, Solid][]));
+  const solid = (name: string) => solids.get(name)!;
 
   // sizes the wrong way round, before anything is measured on them: a size by its name
   // first, since the parts that take it would only say the same again
   for (const s of w.sizes) if (!s.given && s.value.sign() <= 0) problems.push({ text: `${s.name} would be ${say(s.value, s.unit)}.`, at: s.from });
-  if (!problems.length) for (const { part, box, from } of w.parts)
-    for (const [i, long] of longs(box).entries())
-      if (long.sign() <= 0) problems.push({ text: `${part.name} would be ${say(long, "mm")} ${measures[i]}.`, at: from });
+  if (!problems.length) for (const { shape, box, from } of w.parts.flatMap((p) => [{ shape: p.part, box: p.box, from: p.from }, ...p.cuts]))
+    for (const [i, long] of longs(box).slice(0, shape.ball ? 1 : 3).entries())
+      if (long.sign() <= 0) problems.push({ text: `${shape.name} would be ${say(long, "mm")} ${shape.ball ? "across" : measures[i]}.`, at: from });
+  if (!problems.length) for (const p of w.parts)
+    if (!pieces(p.solid).length) problems.push({ text: `Nothing is left of ${p.part.name}, once ${listed(p.cuts.map((c) => c.shape.name))} ${p.cuts.length > 1 ? "are" : "is"} cut from it.`, at: [p.part.at, ...p.cuts.map((c) => c.shape.at)] });
   const sized = !problems.length;
+  const motion = sized ? motionOf(model, w) : undefined;
+  if (motion) problems.push(...motion.problems);
+  const moves = !!motion && !motion.problems.length;
+  let looks = 0; // at two turned parts
 
   // the solver is not trusted: every relation is tried on its answer
   for (const r of model.relations) {
     if (differences(r.sentence).some((d) => !value(d).isZero())) problems.push({ text: `The tool's own answer does not meet "${r.text}". This is a fault in the tool.`, at: [r.at] });
-    else if (sized && r.sentence.form === "touches" && !meet(r.sentence)) problems.push({ text: `${r.text}: they are level, and do not meet anywhere.`, at: [r.at] });
+    else if (sized && (r.sentence.form === "touches" || r.sentence.form === "touches middle") && !meet(r.sentence)) problems.push({ text: `${r.text}: ${r.sentence.form === "touches" ? "they are level, and do not meet anywhere" : "there is nothing there to touch"}.`, at: [r.at] });
   }
   if (sized) {
     const clashes = new Map<string, { text: string; at: number[]; more: number; parts: string[]; shared: Box[] }>(); // pairs from the same two lines are told together
@@ -70,9 +84,9 @@ export function check(models: Definition[], name: string, changes: Change[] = []
         if (!shared.length) continue;
         const at = [...new Set([a.part.at, b.part.at])];
         const told = clashes.get(at.join());
-        const by = deep ? `${say(deep, "mm")} deep` : longs(round(shared)).map((l) => say(l, "mm")).join(" x ");
+        const by = deep ? `${say(deep, "mm")} deep` : "by " + longs(round(shared)).map((l) => say(l, "mm")).join(" x ");
         if (told) (told.more++, told.parts.push(a.part.name, b.part.name), told.shared.push(...shared));
-        else clashes.set(at.join(), { text: `${a.part.name} and ${b.part.name} overlap, by ${by}`, at, more: 0, parts: [a.part.name, b.part.name], shared });
+        else clashes.set(at.join(), { text: `${a.part.name} and ${b.part.name} overlap, ${by}`, at, more: 0, parts: [a.part.name, b.part.name], shared });
       }
     for (const { text, at, more, parts, shared } of clashes.values()) problems.push({ text: `${text}${more ? `, and ${more} more pair${more > 1 ? "s" : ""} from the same lines` : ""}.`, at, parts, shared });
   }
@@ -83,18 +97,19 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     ? volumes.reduce((t, v, i) => t.add(v.mul(cubic).mul(model.parts[i]!.madeOf!.density.value)), Fraction.zero)
     : undefined;
 
-  const mustHold = model.mustHold.map((r) => tryIt(r, false));
-  for (const c of mustHold) if (!c.holds) problems.push({ text: `${c.found}${c.because ? `, because ${c.because}` : ""}.`, at: [c.at], ...(c.parts ? { parts: c.parts } : {}) });
+  const mustHold = model.mustHold.map((r) => tryRule(r, false));
+  for (const c of mustHold) if (!c.holds && c.found !== later && c.found !== already) problems.push({ text: `${c.found}${c.because ? `, because ${c.because}` : ""}.`, at: [c.at], ...(c.parts ? { parts: c.parts } : {}) });
 
   // the ranges and the versions to be refused are of the model as written
   const ranges = changes.length || problems.length ? undefined : overRanges(models, name, model);
   if (ranges) problems.push(...ranges.problems);
 
+  const expected = changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryRule(e, true) : tryOverall(e)));
   return {
-    name, changes, model, worked: w, mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
+    name, changes, model, worked: w, ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
     ...(ranges ? { ranges: { tried: ranges.tried, how: ranges.how } } : {}),
     verdict: problems.length ? "not sound" : "sound",
-    expected: changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryIt(e, true) : tryOverall(e))),
+    expected,
     refused: changes.length ? [] : model.refused.map((r) => {
       const text = sayChanges(r.changes);
       const tried = check(models, name, r.changes);
@@ -106,21 +121,95 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     }),
   };
 
-  function term(t: Term): { value: Fraction; unit: string; within: Fraction; name: string } | undefined {
+  function term(t: Term, overall = w.overall): { value: Fraction; unit: string; within: Fraction; name: string } | undefined {
     if (t.is === "number") return { value: t.amount.value, unit: t.amount.unit, within: t.amount.within, name: "" };
     const is = (value: Fraction, unit: string, name: string) => ({ value, unit, within: Fraction.zero, name });
     if (t.is === "mass") return mass && is(mass, "kg", "mass");
     if (t.is === "volume") return is(volume(solid(t.of)), "mm3", `${t.of}'s volume`);
-    if (t.is === "overall") return is(longs(w.overall)[measures.indexOf(t.which)]!, "mm", `overall ${{ wide: "width", deep: "depth", high: "height" }[t.which]}`);
+    if (t.is === "overall") return is(longs(overall)[measures.indexOf(t.which)]!, "mm", `overall ${{ wide: "width", deep: "depth", high: "height" }[t.which]}`);
     const s = w.sizes.find((x) => x.name === t.name)!;
     return is(s.value, s.unit, s.name);
   }
 
+  /** The angles that a pose stands for: the one it names, or each degree of what the hinge can do. */
+  function anglesOf(p: Pose): Fraction[] {
+    if (p.angle) return [p.angle];
+    const { from, to } = motion!.hinges.find((h) => h.called === p.called)!;
+    const steps = Math.max(20, Math.ceil(to.sub(from).toNumber()));
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const each = steps === 20 ? from.add(to.sub(from).mul(new Fraction(BigInt(i), 20n))) : from.add(Fraction.of(i));
+      return each.compare(to) > 0 ? to : each;
+    });
+  }
+  /** Asks the tool's own engine, and the second one if there is one. Where they do not agree, one of them is wrong. */
+  function ask(what: "into" | "between", a: string, b: string, turns: ReturnType<Motion["turns"]>, where: string): number {
+    const [p, q] = [a, b].map((n) => ({ solid: solid(n), turn: turns(n) })) as [Parameters<Engine["into"]>[0], Parameters<Engine["into"]>[1]];
+    const found = own[what](p, q);
+    if (p.turn === q.turn) return found;
+    looks++;
+    if (!second) return found;
+    const other = second[what](p, q);
+    const off = second.error(p.solid) + second.error(q.solid) + 1e-6 * Math.max(...longs(w.overall).map((l) => l.toNumber()));
+    const agree = what === "between" ? Math.abs(found - other) <= off : found > 0 === other > 0 || (found > 0 && found <= off);
+    if (!agree) problems.push({ text: `${where}, the tool's own engine and ${second.name} do not agree on whether ${a} and ${b} ${what === "into" ? "overlap" : "are so far apart"}. This is a fault in one of them, so neither is to be relied on here.`, at: [] });
+    return found;
+  }
+
+  function tryRule(r: Rule, rounded: boolean): Checked {
+    if (!r.pose) return tryIt(r, rounded);
+    if (!moves) return { text: r.text, at: r.at, holds: false, found: later };
+    const { called } = r.pose;
+    const angles = anglesOf(r.pose);
+    const all = angles.map((angle) => ({ angle, where: `at ${called} ${say(angle, "°")}`, angles: { [called]: angle } as Angles }));
+    const tried = `${all.length} angles from ${say(angles[0]!, "°")} to ${say(angles.at(-1)!, "°")}`;
+    const s = r.sentence;
+    const base = { text: r.text, at: r.at, ...(r.because ? { because: r.because } : {}) };
+    if (s.form === "no overlap") {
+      const clashes = new Map<string, { a: string; b: string; at: number[]; deep: number }>();
+      let always = false;
+      for (const [i, x] of all.entries()) {
+        const turns = motion!.turns(x.angles);
+        for (const [k, { part: a }] of w.parts.entries())
+          for (const { part: b } of w.parts.slice(k + 1)) {
+            if (turns(a.name) === turns(b.name)) { // they go together, so they are as they were
+              if (!i && meeting(solid(a.name), solid(b.name)).shared.length) always = true;
+              continue;
+            }
+            const deep = ask("into", a.name, b.name, turns, capital(x.where));
+            if (!deep) continue;
+            const c = clashes.get(`${a.name}|${b.name}`) ?? { a: a.name, b: b.name, at: [], deep: 0 };
+            clashes.set(`${a.name}|${b.name}`, { ...c, at: [...c.at, i], deep: Math.max(c.deep, deep) });
+          }
+      }
+      if (!clashes.size && always) return { ...base, holds: false, found: already };
+      if (!clashes.size) return { ...base, holds: true, found: all.length > 1 ? `none do, at ${tried}` : "none do" };
+      const told = [...clashes.values()].map(({ a, b, at, deep }) => {
+        const [first, last] = [say(angles[at[0]!]!, "°"), say(angles[at.at(-1)!]!, "°")];
+        const unbroken = at.at(-1)! - at[0]! === at.length - 1;
+        return `${a} and ${b} overlap ${at.length < 2 ? `at ${called} ${first}` : unbroken ? `from ${called} ${first} to ${last}` : `at ${at.length} angles between ${called} ${first} and ${last}`}, by ${tell(deep)}${at.length < 2 ? "" : " at the worst"}`;
+      });
+      return { ...base, holds: false, found: `${told.slice(0, 3).join("; ")}${told.length > 3 ? `; and so do ${told.length - 3} more pairs` : ""}`, parts: [...clashes.values()].flatMap((c) => [c.a, c.b]) };
+    }
+    const each = all.map((x) => ({ ...x, ...tryIt(r, rounded, x) }));
+    if (each.length < 2) return { ...base, holds: each[0]!.holds, found: each[0]!.found, ...(each[0]!.parts ? { parts: each[0]!.parts } : {}) };
+    // the angle at which it is nearest to failing, or fails worst
+    const least = "how" in s && (s.how === "is at least" || s.how === "is more than");
+    const failing = each.filter((x) => !x.holds);
+    const worst = (failing.length ? failing : each).reduce((a, b) => ((least ? b.value! < a.value! : b.value! > a.value!) ? b : a));
+    return { ...base, holds: !failing.length, found: `${worst.where}, ${worst.found}${failing.length ? `, and it fails at ${failing.length} of ${tried}` : `, which is the ${least ? "least" : "most"} of ${tried}`}`, ...(worst.parts ? { parts: worst.parts } : {}) };
+  }
+  /** A depth or a distance that is not exact. */
+  function tell(mm: number): string {
+    return say(new Fraction(BigInt(Math.round(mm * 1e6)), 1000000n), "mm");
+  }
+
   /** `rounded`: right to the digits written, as under "expect:". */
-  function tryIt(r: Rule, rounded: boolean): Checked {
+  function tryIt(r: Rule, rounded: boolean, pose?: { where: string; angles: Angles }): Checked & { value?: number } {
     const s = r.sentence;
     const done = (holds: boolean, found: string, parts?: string[]): Checked => ({ text: r.text, at: r.at, holds, found, ...(r.because ? { because: r.because } : {}), ...(parts ? { parts } : {}) });
-    const limit = "how" in s ? term(s.form === "compare" ? s.b : s.by) : undefined;
+    const turns = pose && motion!.turns(pose.angles);
+    const overall = turns ? roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: turns(p.part.name) }))) : w.overall;
+    const limit = "how" in s ? term(s.form === "compare" ? s.b : s.by, overall) : undefined;
     const within = rounded && limit ? limit.within : Fraction.zero;
     /** "is 740 mm, and must be at most 700 mm" */
     const asked = (how: Compare): string => {
@@ -135,15 +224,15 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
     switch (s.form) {
       case "compare": {
-        const a = term(s.a);
+        const a = term(s.a, overall);
         if (!a || !limit) return done(false, `there is no mass, as ${model!.parts.find((p) => !p.madeOf)!.name} is not made of anything`);
         const holds = holding(s.how, a.value.compare(limit.value), a.value.sub(limit.value).abs().compare(within) <= 0);
-        return done(holds, `${a.name || "it"} is ${tell(a.value, a.unit)}${holds ? "" : asked(s.how)}`);
+        return { ...done(holds, `${a.name || "it"} is ${tell(a.value, a.unit)}${holds ? "" : asked(s.how)}`), value: a.value.toNumber() };
       }
       case "long": {
-        const all = (s.of ? [placed.get(s.of)!] : w.parts).map((p) => {
-          const three = longs(round(pieces(p.solid)));
-          return { name: p.part.name, long: s.which === "long" ? three.reduce(greater) : three[measures.indexOf(s.which)]! };
+        const all = (s.of ? [s.of] : w.parts.map((p) => p.part.name)).map((name) => {
+          const three = longs(round(pieces(solid(name))));
+          return { name, long: s.which === "long" ? three.reduce(greater) : three[measures.indexOf(s.which)]! };
         });
         const bad = all.filter(({ long }) => !holding(s.how, long.compare(limit!.value), long.sub(limit!.value).abs().compare(within) <= 0));
         const [first] = bad;
@@ -153,6 +242,12 @@ export function check(models: Definition[], name: string, changes: Change[] = []
         return done(true, `${nearest.name} is ${tell(nearest.long)} ${s.which}`);
       }
       case "away": {
+        if (turns) {
+          const mm = ask("between", s.a, s.b, turns, capital(pose!.where));
+          const by = new Fraction(BigInt(Math.round(mm * 1e9)), 1000000000n); // 9 places are enough for what is only known to about 15 digits
+          const holds = holding(s.how, by.compare(limit!.value), by.sub(limit!.value).abs().compare(within) <= 0);
+          return { ...done(holds, `${s.a} is ${tell(by)} from ${s.b}${holds ? "" : asked(s.how)}`, holds ? undefined : [s.a, s.b]), value: mm };
+        }
         const d = distance(solid(s.a), solid(s.b));
         const near = compareDistance(d, limit!.value.sub(within)) >= 0 && compareDistance(d, limit!.value.add(within)) <= 0;
         const holds = holding(s.how, compareDistance(d, limit!.value), near);
@@ -180,23 +275,26 @@ export function check(models: Definition[], name: string, changes: Change[] = []
       }
       case "no overlap": {
         const some = w.parts.some((a, i) => w.parts.slice(i + 1).some((b) => meeting(a.solid, b.solid).shared.length));
-        return done(!some, some ? "some do" : "none do");
+        return done(!some, some ? already : "none do");
       }
       case "no float": {
         const bound = (p: Placed) => !model!.mayFloat.includes(p.part.name);
         // the structure as a whole is the group with the most parts that have to be in it
-        const all = groups(w.parts, (a: Placed, b: Placed) => meeting(a.solid, b.solid).touch);
+        const all = groups(w.parts, (a: Placed, b: Placed) => a.part.joint?.to === b.part.name || b.part.joint?.to === a.part.name || meeting(a.solid, b.solid).touch);
         const main = all.reduce((a, b) => (b.filter(bound).length > a.filter(bound).length ? b : a));
         const loose = w.parts.filter((p) => bound(p) && !main.includes(p)).map((p) => p.part.name);
         const to = main.map((p) => p.part.name);
         return done(!loose.length, loose.length ? `${listed(loose)} float${loose.length > 1 ? "" : "s"}: nothing links ${loose.length > 1 ? "them" : "it"} to ${listed(to)}` : "none do", loose.length ? loose : undefined);
       }
       case "touches":
+      case "touches middle":
       case "level":
       case "centred": {
         const worst = differences(s).map((d) => value(d).abs()).reduce(greater);
         if (!worst.isZero()) return done(false, `"${r.text}" is out by ${say(worst, "mm")}`);
-        return s.form === "touches" && !meet(s) ? done(false, `${r.text}: they are level, and do not meet anywhere`) : done(true, "it is so");
+        if (s.form === "touches" && !meet(s)) return done(false, `${r.text}: they are level, and do not meet anywhere`);
+        if (s.form === "touches middle" && !meet(s)) return done(false, `${r.text}: there is nothing there to touch`);
+        return done(true, "it is so");
       }
     }
   }
@@ -207,18 +305,27 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   function tryOverall(o: Overall): Checked {
     const said = [o.wide, o.deep, o.high].map((t) => term(t)!);
-    const holds = longs(w.overall).every((l, i) => l.sub(said[i]!.value).abs().compare(said[i]!.within) <= 0);
-    return { text: o.text, at: o.at, holds, found: `it is ${sayOverall(w, said[0]!.unit)}` };
+    if (o.pose && !moves) return { text: o.text, at: o.at, holds: false, found: later };
+    const boxes = o.pose ? anglesOf(o.pose).map((a) => roundTurned(w.parts.map((p) => ({ solid: p.solid, turn: motion!.turns({ [o.pose!.called]: a })(p.part.name) })))) : [w.overall];
+    const bad = boxes.find((b) => !longs(b).every((l, i) => l.sub(said[i]!.value).abs().compare(said[i]!.within) <= 0));
+    return { text: o.text, at: o.at, holds: !bad, found: `it is ${sayBox(bad ?? boxes[0]!, said[0]!.unit)}` };
   }
 
-  /** Do two sides that lie in one plane lie against each other somewhere? */
-  function meet(s: Extract<Sentence, { form: "touches" }>): boolean {
-    const [a, b] = [solid(s.a.of), solid(s.b.of)];
-    return a.ball || b.ball ? meeting(a, b).touch : against(a, b, axisOf[s.a.side]);
+  /** Is there something of each where they are to touch? */
+  function meet(s: Extract<Sentence, { form: "touches" | "touches middle" }>): boolean {
+    // what stands in a cut touches the part that it is cut from
+    const of = (n: string) => solid(w.parts.find((p) => p.cuts.some((c) => c.shape.name === n))?.part.name ?? n);
+    const [a, b] = [of(s.form === "touches" ? s.a.of : s.a), of(s.b.of)];
+    const axis = axisOf[s.b.side];
+    return a.ball || b.ball ? meeting(a, b).touch : against(a, b, axis, solid(s.b.of).box[axis][endOf(s.b.side, model!.left)]);
   }
 }
 
 const measures = ["wide", "deep", "high"] as const;
+/** Of a check at an angle, when something is wrong that has to be mended before there is an angle. */
+const later = "this cannot be looked at until that is mended";
+/** Overlap is looked at whether it is asked for or not, so it has been told. */
+const already = "some do";
 const sideOf: Record<Direction, Place["side"]> = { "right of": "right", "left of": "left", behind: "back", "in front of": "front", above: "top", below: "bottom" };
 
 /** `by` is how what there is compares with what is asked, and `near` is whether it is that to the digits written. */
@@ -284,4 +391,5 @@ function sameReason(because: string, found: string): boolean {
 
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 export const sayChanges = (cs: Change[]): string => cs.map((c) => `with ${c.size}: ${say(c.to.value, c.to.unit)}`).join(", ");
-export const sayOverall = (w: Worked, unit: string): string => longs(w.overall).map((l, i) => `${say(l, unit)} ${measures[i]}`).join(", ");
+export const sayOverall = (w: Worked, unit: string): string => sayBox(w.overall, unit);
+export const sayBox = (b: Box, unit: string): string => longs(b).map((l, i) => `${say(l, unit)} ${measures[i]}`).join(", ");

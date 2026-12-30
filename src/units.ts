@@ -1,9 +1,9 @@
 // Amounts: a number and what it is a number of. Lengths are held in mm, volumes in mm3,
-// masses in kg, densities in kg/m3.
+// masses in kg, densities in kg/m3, angles in degrees.
 
 import { Fraction } from "./fraction.ts";
 
-export type Kind = "length" | "volume" | "mass" | "density" | "count";
+export type Kind = "length" | "volume" | "mass" | "density" | "angle" | "count";
 
 export interface Amount {
   kind: Kind;
@@ -23,13 +23,14 @@ const units: Record<string, [Kind, Fraction]> = {
   mm3: ["volume", ten(0)], cm3: ["volume", ten(3)], m3: ["volume", ten(9)],
   mg: ["mass", ten(-6)], g: ["mass", ten(-3)], kg: ["mass", ten(0)], t: ["mass", ten(3)],
   "kg/m3": ["density", ten(0)], "g/cm3": ["density", ten(3)],
+  "°": ["angle", ten(0)], degrees: ["angle", ten(0)],
 };
 
 export const unitWords = Object.keys(units);
 
-/** "800 mm" or "5", as words. */
+/** "800 mm", "90°" or "5", as words. */
 export function readAmount(words: string[]): Amount | undefined {
-  const [number, unit = "", ...rest] = words;
+  const [number, unit = "", ...rest] = words.length === 1 && /\d°$/.test(words[0]!) ? [words[0]!.slice(0, -1), "°"] : words;
   const value = Fraction.read(number ?? "");
   if (!value || rest.length) return undefined;
   const [kind, size] = unit ? (units[unit] ?? []) : (["count", Fraction.one] as const);
@@ -41,9 +42,9 @@ export function readAmount(words: string[]): Amount | undefined {
 /** An amount for a reader, in a unit. "about" is said when digits are left off. */
 export function say(value: Fraction, unit: string): string {
   const { text, exact } = value.div(units[unit]?.[1] ?? Fraction.one).decimal();
-  return `${exact ? "" : "about "}${text}${unit && " " + unit}`;
+  return `${exact ? "" : "about "}${text}${unit && unit !== "°" ? " " : ""}${unit}`;
 }
 
 export const isA: Record<Kind, string> = {
-  length: "a length", volume: "a volume", mass: "a mass", density: "a density", count: "a count",
+  length: "a length", volume: "a volume", mass: "a mass", density: "a density", angle: "an angle", count: "a count",
 };

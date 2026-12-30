@@ -11,11 +11,13 @@
 | 3. Prototype, slice 1: the Bookshelf | **Done, for review.** From text to a page in which its sizes and its text can be changed ([reference.md](reference.md)) |
 | 4. Comparison with CadQuery, on boxes | **Done.** Agents can write the notation. No difference in accuracy, and the smaller model was slower with ours ([results](../trials/comparison-1/results.md)) |
 | 5. Checks a model can ask for (G17 to G19) | **Done, for review.** Nothing floats, limits on measures and on places, the range of a size |
-| 6. Slice 2: the Keepsake box | Next. Cutting, a hinge, a second engine |
-| 7. Larger solver, exports, links | Not started |
+| 6. Prototype, slice 2: the Keepsake box | **Done, for review.** Cuts, a ball, a hinge, checks at every angle, a second engine, and a page in which the lid opens |
+| 7. Second comparison, on cuts, joints and other people's models | Next |
+| 8. Larger solver, exports, links | Not started |
 
-Slice 1 reads boxes, and relations along the three directions. It has its own exact solver
-and uses no geometry engine; OpenCascade is used to test it.
+The prototype reads boxes, boxes cut from boxes, balls, relations along the three directions, and
+hinges. It has its own exact solver and its own geometry for these shapes. Manifold gives a second
+opinion on what is turned, and OpenCascade is used to test both.
 
 ## For the maintainer
 
@@ -35,6 +37,13 @@ place contradict that parts take up space.
   does, however small.
 - A range is tried at its ends and at steps between. A fault that shows only between two steps is
   missed. The result says what was tried.
+- What goes along with what is said once for each part, and a part placed against one that moves has
+  to say it. Otherwise a knob would stay in the air when the lid opens, and nothing would say so.
+- What stands in a cut touches its sides from within: a tray's bottom touches the hollow's bottom.
+- `at every lid angle` tries each whole degree. What happens only between two of them is missed.
+- At an angle, only overlap, distance and overall size can be asked. Which way a turned side faces
+  needs words that are not there yet.
+- Turning a hinge on the page changes the picture and not the model.
 - The colours in the view are the viewer's. The language has no colour yet.
 
 **Chosen while writing, still open to correction:**
@@ -49,9 +58,18 @@ place contradict that parts take up space.
 
 **Not settled:** the open questions in [model.md, section 9](model.md#9-open-questions).
 
+## Known gaps
+
+- Reports are in mm to three places. That is no use for a molecule, or for a landscape.
+- The first cylinder that is cut or turned needs a full engine, in the page as well
+  ([findings.md, F13](findings.md)).
+- `cut` is the only construction that is read. `add`, `keep within` and `round` are not.
+
 ## Next
 
-1. Slice 2, the Keepsake box: cutting, a hinge, a check at every angle, a second engine.
-2. A second comparison, on things with cuts and joints, and on changing somebody else's model. The
+1. A second comparison, on things with cuts and joints, and on changing somebody else's model. The
    first was too easy to show a difference. It should be run where this repository's instructions
    do not reach the builders.
+2. Slice 3. *Recommended:* the Shelf bracket, with cylinders, rounding and allowances. It is the
+   first that needs a full engine, and the first for CAD/CAM. The Desk lamp, with its chain of joints and a pose
+   that is solved, would follow.

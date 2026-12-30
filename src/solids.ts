@@ -90,23 +90,30 @@ export interface Meeting {
   touch: boolean;
 }
 
+/** How far a ball's middle is inside something, to its nearest side. */
+function sunk(ball: Solid, other: Solid): Fraction {
+  if (other.ball) return Fraction.zero;
+  const at = middle(ball.box);
+  return pieces(other).map((p) => axes.flatMap((x, i) => [at[i]!.sub(p[x][0]), p[x][1].sub(at[i]!)]).reduce(lesser)).reduce(greater, Fraction.zero);
+}
+
 /** Two boxes touch with a face, however small. An edge along an edge is not enough. A ball touches at a point. */
 export function meeting(a: Solid, b: Solid): Meeting {
   if (a.ball || b.ball) {
     const d = distance(a, b);
     const by = d.square.compare(square(d.less));
-    const box = by < 0 ? common(a.box, b.box) : undefined;
-    return { shared: box ? [box] : [], touch: by === 0, ...(by < 0 ? { deep: d.less.sub(d.square.root()) } : {}) };
+    const box = by < 0 ? common(a.box, b.box) ?? a.box : undefined;
+    return { shared: box ? [box] : [], touch: by === 0, ...(by < 0 ? { deep: d.less.sub(d.square.root()).add(a.ball ? sunk(a, b) : sunk(b, a)) } : {}) };
   }
   const shared = pieces(a).flatMap((p) => pieces(b).flatMap((q) => common(p, q) ?? []));
   return { shared, touch: !shared.length && axes.some((x) => against(a, b, x)) };
 }
 
-/** Does a face of one lie against a face of the other, square to this direction? */
-export function against(a: Solid, b: Solid, x: Axis): boolean {
+/** Does a face of one lie against a face of the other, square to this direction, and in this plane if one is given? */
+export function against(a: Solid, b: Solid, x: Axis, at?: Fraction): boolean {
   const others = axes.filter((o) => o !== x);
   return pieces(a).some((p) => pieces(b).some((q) =>
-    (p[x][1].compare(q[x][0]) === 0 || p[x][0].compare(q[x][1]) === 0) &&
+    ([[p[x][1], q[x][0]], [p[x][0], q[x][1]]] as const).some(([f, g]) => f.compare(g) === 0 && (!at || f.compare(at) === 0)) &&
     others.every((o) => p[o][1].compare(q[o][0]) > 0 && q[o][1].compare(p[o][0]) > 0)));
 }
 
