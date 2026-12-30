@@ -35,9 +35,12 @@ test("in a browser", { skip }, async (t) => {
   await t.test("a size is changed, and put back", async () => {
     await open("bookshelf");
     assert.equal(await verdict(), "sound");
+    assert.equal(await p.textContent("#not"), "1 thing was not looked at");
+    assert.match(await p.textContent("#looks"), /^whether any part floats \(ask: no parts float\)/);
     assert.match(await p.textContent("#sizes .out"), /^412\.5 mm/);
     await at("shelves").fill("8");
     assert.equal(await verdict(), "not sound");
+    assert.equal(await p.textContent("#not"), "");
     assert.match(await p.textContent("#problems"), /gap is 228 mm, and must be at least 250 mm, because a tall book needs it/);
     assert.equal(await p.locator("#parts button").count(), 11);
     assert.equal(await p.locator("#says .no").count(), 0, "what the file says is of the model as written");
@@ -66,6 +69,7 @@ test("in a browser", { skip }, async (t) => {
     const good = text("bookshelf");
     await p.fill("#source", good.replace("the left side's back", "the left panel's back"));
     assert.equal(await verdict(), "cannot be read");
+    assert.ok(await p.isHidden("#unasked"));
     assert.match(await p.textContent("#problems"), /no part called "left panel"/);
     assert.ok(await p.isVisible("#stale"));
     assert.match(await p.textContent("#checks"), /Not tested/);

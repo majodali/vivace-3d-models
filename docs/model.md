@@ -190,7 +190,8 @@ are worked out. A check can be made `at` a pose, or `at every` value of a
 joint. The second is tried at many values, and the result says how many.
 
 Whether parts overlap is always looked at with every joint at its start, and in
-each named pose. In between it is looked at if a check asks (G18).
+each named pose. In between it is looked at if a check asks, and if none does, the
+result says that it was not (G20).
 `may overlap: A with B` excuses that pair and no other.
 
 ## 7. Materials, mass and appearance
@@ -224,8 +225,18 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    from files. How places are given to them is sketched only for ground.
 4. **How much an author can define**: a new shape word, a new relation, a new
    joint. "Every word is defined in the core's terms" (G11) needs a way to do so.
-5. **`level with`** is said of heights, and also of sides that are flush. No reader
-   was misled, but "level with the room's front" sounds like a height.
+5. **What a person may read otherwise than the tool** (G21). The tool refuses a sentence that its own rules
+   can read in two ways. It cannot see that somebody else reads the one way differently. To be
+   watched, and tried on readers:
+
+   | Written | Meant | It could be taken for |
+   |---|---|---|
+   | `6 mm inside the tray's front and back` | 6 at each | 6 in all, 3 at each |
+   | `level with the room's front` | Flush with it | At the same height |
+   | `at least 800 mm from the shelf` | The shortest way between them | Middle to middle, or along the floor |
+   | `at every left angle` | With the other hinges at 0° | Whatever the others do |
+   | `no parts float` | All are linked to each other | All are held up |
+   | `at most 2.4 m long` | Its longest side, whichever way that lies | From left to right |
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
 7. **Roots** (G17). How a model names the objects that others must be connected to, and

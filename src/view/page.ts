@@ -7,6 +7,7 @@ import { Fraction } from "../fraction.ts";
 import { type Angles, roundTurned } from "../motion.ts";
 import type { Problem } from "../outline.ts";
 import { type Change, type Definition, read } from "../read.ts";
+import { notLookedAt } from "../unasked.ts";
 import { readAmount, say } from "../units.ts";
 import { axes, endOf } from "../work.ts";
 import { type Box, longs, round } from "../solids.ts";
@@ -56,6 +57,8 @@ function readText(): void {
   asWritten = undefined;
   if (f.problems.length || !name) {
     report = undefined;
+    $("not").textContent = "";
+    $("unasked").hidden = true;
     tellVerdict("cannot be read", f.problems);
     notTested();
   } else work();
@@ -68,6 +71,12 @@ function work(): void {
   else if (!asWritten) asWritten = check(models, name);
   tellVerdict(report.verdict, report.problems);
   showSizes();
+  const not = report.unasked;
+  $("unasked").hidden = !not;
+  const told = (what: string, ask: string) => el("li", {}, `${what} `, el("span", { className: "soft", textContent: `(${ask})` }));
+  $("looks").replaceChildren(...(not?.looks ?? []).map((l) => told(l.what, l.ask ? `ask: ${l.ask}` : "cannot be asked for yet")),
+    ...(not?.limits.length ? [el("li", { className: "soft", textContent: `${not.looks.length ? "Nor this, as it" : "This"} needs a number from you:` })] : []), ...(not?.limits ?? []).map((l) => told(l.what, l.ask)));
+  $("not").textContent = report.verdict === "sound" && not ? notLookedAt(not) : "";
   if (report.worked) list("checks", report.mustHold, "The text asks nothing.");
   else notTested();
   if (asWritten.worked) list("says", [...asWritten.expected, ...asWritten.refused.map((c) => ({ ...c, text: `refused ${c.text}` }))], "The text says nothing more.");

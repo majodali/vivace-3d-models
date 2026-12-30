@@ -29,6 +29,19 @@ test("each form, in full", () => {
   for (const [text, full] of Object.entries(forms)) assert.equal(said(text, n), full);
 });
 
+test("two ways to say the same are the same, and are read only where nothing else could be meant", () => {
+  const n = names(["lid", "body"], ["gap"], "lid");
+  const same = (a: string, b: string) => { assert.equal(said(a, n), said(b, n)); assert.match(said(a, n), /^lid's/); };
+  same("its front and back are 6 mm inside the body's front and back", "it is 6 mm inside the body's front and back");
+  same("the lid's left, top and bottom are at least gap outside the body's left, top and bottom", "it is at least gap outside the body's left, top and bottom");
+  same("its left and right are level with the body's left and right", "its left and right are level with the body's");
+  const unclear = /it is not clear which side goes with which/;
+  for (const [a, b] of [["front and back", "back and front"], ["front and back", "front"], ["left and right", "left, right and top"]]) {
+    assert.match(said(`its ${a} are 6 mm inside the body's ${b}`, n), unclear);
+    if (b !== "front") assert.match(said(`its ${a} are level with the body's ${b}`, n), unclear);
+  }
+});
+
 test("a sentence with two readings is refused, and both are told", () => {
   const n = names(["rail", "post", "inside post"], ["gap", "gap inside"], "rail");
   assert.equal(

@@ -263,9 +263,8 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     if (a.includes("'s") || a[0] === "its") {
       const several = places(a, 2);
       if (several && several.sides.length > 1) {
-        const who = a[0] === "its" ? "it" : spoken(a.slice(0, a.lastIndexOf("'s")));
-        const same = several.sides.length === q.sides.length && several.sides.every((s) => q.sides.includes(s));
-        return notes.tell(5, same ? `the sides are said once here: "${who} is ${spoken(by)} ${which} ${spoken(b)}".` : `"${spoken(a)}" should be one side.`);
+        if (several.sides.length !== q.sides.length || several.sides.some((s, k) => s !== q.sides[k])) return notes.tell(5, `it is not clear which side goes with which. Say them one at a time.`);
+        return { form: "inset", how, by: amount, which, pairs: several.sides.map((side) => [{ of: several.of, side }, { of: q.of, side }]) };
       }
       const p = one(a, 2);
       if (!p) return undefined;

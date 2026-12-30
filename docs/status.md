@@ -21,20 +21,12 @@ opinion on what is turned, and OpenCascade is used to test both.
 
 ## For the maintainer
 
-**Asked:**
+**Asked:** should movement be looked at without steps and with all hinges at once? *Recommended:* yes, by
+the search in [findings.md, F19](findings.md), which has been tried and is not in the tool yet.
 
-1. **Should overlap be looked at as things turn, without being asked for?** In the second comparison
-   ten finished files on our side hold a door or a panel that goes into another part within the range
-   its hinge is given, and eight of the ten are "sound". *Recommended:* yes, each hinge through its own
-   range, the others at 0°. The file itself says that the door goes to 110°, so an overlap on the way
-   contradicts it, as one at rest does. Who means it can give the hinge a smaller range, or excuse the
-   pair with `may overlap:`, which would then have to be read. It takes 0.15 s at most on those models.
-   What happens only with two hinges turned would still be missed, and the result would say so. This also decides
-   whether overlap at rest stays on without being asked for, which G18 left open. *Taken for
-   now:* at rest yes, turning no.
-2. **Should `its front and back are 6 mm inside the tray's front and back` be read?** Today it is
-   `it is 6 mm inside the tray's front and back`. *Recommended:* yes, when both lists have the same sides. Then it has one meaning,
-   and `are level with` and `touches` already take such lists. *Taken for now:* refused, and the message gives the other form.
+1. `no parts overlap, at every lid angle` would then mean every angle, and not each whole degree. No new words are needed.
+2. For several hinges together a sentence is needed. *Recommended:* `no parts overlap, at every left angle and right angle`,
+   as one builder wrote unasked. With one name it stays as it is, the others at 0°.
 
 **Chosen while building, open to correction:**
 
@@ -52,6 +44,8 @@ opinion on what is turned, and OpenCascade is used to test both.
   to say it. Otherwise a knob would stay in the air when the lid opens, and nothing would say so.
 - What stands in a cut touches its sides from within: a tray's bottom touches the hollow's bottom.
 - `at every lid angle` tries each whole degree. What happens only between two of them is missed.
+- What was not looked at is told and counted, and changes no verdict (G20). Whether anything floats counts
+  as one thing, so nearly every model has something there until it asks.
 - At an angle, only overlap, distance and overall size can be asked. Which way a turned side faces
   needs words that are not there yet.
 - Turning a hinge on the page changes the picture and not the model.
@@ -81,7 +75,7 @@ opinion on what is turned, and OpenCascade is used to test both.
 
 ## Next
 
-1. The two rulings above.
+1. Movement without steps, if so ruled.
 2. Slice 3. *Recommended:* the Shelf bracket, with cylinders, rounding and allowances. It is the
    first that needs a full engine, and the first for CAD/CAM. The Desk lamp, with its chain of joints and a pose
    that is solved, would follow.

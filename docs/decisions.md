@@ -159,7 +159,31 @@ the angles between two poses.
 space (G11), and two that share some are a contradiction of that, as two heights would be.
 Open to correction.
 
+*Revisited* in G20: it is still not checked, and no verdict changes, but it is told.
+
 ## G19. A limit tests, and never solves
 
 `is at least`, `is at most` and their like stand under `must hold:`. Nothing is moved or
 resized to meet one. As a relation, a limit is refused, with this reason.
+
+## G20. What was asked for and what was not are both listed
+
+"I may need to revisit my "don't check what they don't ask for" rule. Perhaps in the report or prior to
+running checks the checker should list all checks specified and not specified." It follows from
+[comparison 2](../trials/comparison-2/results.md), where eight of ten finished files were "sound" about things that
+collide as they turn.
+
+*Built so, open to correction:* the report and the page list under "Not looked at" each check that this version knows and the
+model does not ask for, with the sentence that asks for it. What needs a number, such as a limit or a
+range, is listed after the rest. The first line of a report counts the ones that need none: `sound, but 3 things were not
+looked at`. The verdict and the exit code are as before.
+
+## G21. A list of sides can be said on both ends, or on one
+
+"I agree with your second recommendation that both forms should be accepted. We'll need to keep our eyes on where
+ambiguity may arise." So `its front and back are 6 mm inside the tray's front and back` is
+`it is 6 mm inside the tray's front and back`.
+
+*Read as:* only with the same sides in the same order on both ends, as `are level with` has it. Otherwise it is not clear which
+goes with which, and it is refused. The sentences that a person may read otherwise than the tool are listed in
+[model.md, section 9](model.md#9-open-questions).

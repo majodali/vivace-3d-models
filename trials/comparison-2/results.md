@@ -67,7 +67,7 @@ their ten finished files, **eight are "sound"**:
 Whoever opens one of the eight sees "sound" and no word of it. The tool keeps silent as it was
 ruled to (G18), and at rest nothing is wrong. But the file itself says that the door goes to 110°, and there it is inside
 the wall. If overlap were looked at through every hinge's own range unasked, all ten would tell. On these models that takes 0.15 s at most.
-Proposed in [status.md](../../docs/status.md).
+Since then the tool lists what it was not asked to look at (G20), and all eight say `sound, but N things were not looked at`.
 
 ## What first drafts were refused for
 
@@ -80,11 +80,12 @@ slips, a width written the wrong way round and a side that nothing held, which t
 | `its right moving front`, for `moving to the front` | 4 | The message now says it. The reference had it in one line that could be misread, and is clearer |
 | `cut pipe hole:` in `part shelf {n}`, for `cut pipe hole {n}:` | 6 | In the reference now. The message said it already |
 | `the shelf's back` in there, for `shelf {n}'s back` | 4 | In the reference, and in the message |
-| `its front and back are 6 mm inside the tray's front and back`, for `it is 6 mm inside ...` | 4 | The message now gives the right sentence. **Should it be read?** It has one meaning. Two of the three larger builders wrote it, and so did the author of this trial |
+| `its front and back are 6 mm inside the tray's front and back`, for `it is 6 mm inside ...` | 4 | **Read since** (G21), as it has one meaning. Two of the three larger builders wrote it, and so did the author of this trial |
 | `its front, bottom are`, with no `and` | 1 | In the message |
 | `relations:` over what stands beneath a part | 1 | In the reference, and in the message |
 
-*Drafts* counts files of the 30 in which it stands. None of this changes what is read, so the marks stand.
+*Drafts* counts files of the 30 in which it stands. The marks stand as they were given. With the reader as it is now, the first drafts of the
+two that wrote the fourth sentence get 12 and 18, in place of 9 and 12.
 
 ## What else builders said
 
@@ -120,8 +121,8 @@ The packs the builders were given are not kept here. They are in commit `6b24d23
 
 ## What follows
 
-1. A ruling on overlap when something turns, before the next slice.
-2. A ruling on the sentence that builders keep writing.
+1. A ruling on overlap when something turns. *Given:* G20.
+2. A ruling on the sentence that builders keep writing. *Given:* G21.
 3. No third comparison until there is something new to compare: cylinders, rounding, drawings for a workshop. If the
    smaller model is what differs, that is where to put more builders.
 4. The five builders' finished models are kept as tests of the reader ([key.test.ts](key/key.test.ts)).

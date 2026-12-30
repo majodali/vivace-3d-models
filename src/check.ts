@@ -10,6 +10,7 @@ import type { Problem } from "./outline.ts";
 import type { Change, Definition } from "./read.ts";
 import { axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
 import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, volume } from "./solids.ts";
+import { type Unasked, unasked } from "./unasked.ts";
 import { type Amount, readAmount, say } from "./units.ts";
 import { along, type Box, endOf, listed, type Placed, sums, valueOf, type Worked, workOut } from "./work.ts";
 
@@ -33,6 +34,8 @@ export interface Report {
   /** What the file says of this version, and whether that is right. */
   expected: Checked[];
   refused: Checked[];
+  /** What was not looked at, as nobody asked. */
+  unasked?: Unasked;
   /** Where its hinges take it. */
   motion?: Motion;
   /** How many times two turned parts were looked at, and the second engine that looked at the same. */
@@ -106,7 +109,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   const expected = changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryRule(e, true) : tryOverall(e)));
   return {
-    name, changes, model, worked: w, ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
+    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
     ...(ranges ? { ranges: { tried: ranges.tried, how: ranges.how } } : {}),
     verdict: problems.length ? "not sound" : "sound",
     expected,

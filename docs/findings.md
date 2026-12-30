@@ -140,3 +140,30 @@ this is the sheet's.
 33 of the 39 marks that the four builders' first drafts lost are drafts that could not be read, for six small things. None
 was a sentence with two readings: each had one, and was not the way it is said here. All were put right from what the
 tool said, which now gives the sentence to write.
+
+## F19. Movement can be looked at without steps, and with all hinges at once
+
+Today each hinge is turned by itself, a degree at a time, with the others at 0°. So a collision that needs two hinges
+turned is not seen, nor one between two steps. Two ways to see them were tried, outside the tool.
+
+**The space swept.** Everything that a part passes through, as one solid. For the cabinet's door it is right: 507 mm³ in the
+body, the same as the door itself at its worst, in under 0.1 s. Two parts that both move need care. Seen from the
+room, the sweeps of the screen's panels 1 and 3 share 23 million mm³, and yet the panels never
+meet, since both ride on the same first hinge. Seen from panel 1, they share nothing. So a sweep has to be made for each pair, as seen
+from one of the two. Then it is right for hinges that turn independently. It would be wrong if one drove another.
+It says that two parts can meet, and not at which angles.
+
+**A search by halving.** Take all the angles between two parts at once, at the middle of their ranges. If the parts are
+further apart there than any point can move to the ends of the ranges, the whole of it is clear. If not, halve it and
+look at each half. What is left at the end is either a collision, with its angles and depth, or a proof that nothing goes
+deeper than a depth chosen beforehand. It needs that depth, since a door touches its cabinet all the time.
+
+| To 0.1 mm | Hinges | Time | |
+|---|---|---|---|
+| Tool-box, chest, Keepsake box | 1 | 0.1 to 0.3 s | Nothing |
+| Wall cabinet | 2 | 0.01 s | Both doors into the body, 0.68 mm at 110° |
+| Screen | 3 | 6 s | Panel 3 into the post, 30 mm; the knob into panel 1, 5 mm; **no other pair, at any combination** |
+
+Against a plain grid of angles on 561 pairs in random chains of up to three hinges, it missed nothing, found two that lie between the
+grid's steps, and gave up on one. The search is the better check: it gives the angles, needs no second engine and so works in the page.
+The swept space is the better thing to see and to keep clear, such as the room that a door needs.

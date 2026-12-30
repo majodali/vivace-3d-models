@@ -5,6 +5,7 @@ import { own } from "./engines/own.ts";
 import { type Angles, roundTurned, settled } from "./motion.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
+import { notLookedAt } from "./unasked.ts";
 import { say } from "./units.ts";
 import { axes, type Box, endOf } from "./work.ts";
 
@@ -34,7 +35,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
     const deep = own.into(a, b);
     return deep ? [`${a.name} and ${b.name} overlap, by about ${+deep.toFixed(3)} mm.`] : [];
   }));
-  const but = into.length ? `, but at ${at} parts overlap` : r.verdict === "sound" && !asSaid(r) ? ", but not as the file says" : "";
+  const but = into.length ? `, but at ${at} parts overlap` : r.verdict === "sound" && !asSaid(r) ? ", but not as the file says" : r.verdict === "sound" && r.unasked?.looks.length ? `, but ${notLookedAt(r.unasked)}` : "";
   const out = [`${r.name}${r.changes.length ? `, ${sayChanges(r.changes)}` : ""}: ${r.verdict}${but}`];
   if (r.problems.length) out.push("", "Problems", ...r.problems.map(problem));
   if (r.verdict === "contradiction") {
@@ -62,11 +63,13 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
   if (r.expected.length) out.push("", "Expected", ...r.expected.map(tried));
   if (r.refused.length) out.push("", "To be refused", ...r.refused.map(tried));
+  if (r.unasked?.looks.length) out.push("", "Not looked at, as nothing asks for it", ...r.unasked.looks.map((l) => `  ${l.what}${l.ask ? `   (ask: ${l.ask})` : "   (cannot be asked for yet)"}`));
+  if (r.unasked?.limits.length) out.push("", `${r.unasked.looks.length ? "Nor this, as it" : "Not looked at, as it"} needs a number from you`, ...r.unasked.limits.map((l) => `  ${l.what}   (${l.ask})`));
   if (w && r.model) {
     const n = r.model.parts.length;
     out.push("", "What this rests on",
       `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
-      `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap.` : "There is one part, so nothing can overlap."}`,
+      `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap${r.motion?.hinges.length ? ", with every hinge at 0°" : ""}.` : "There is one part, so nothing can overlap."}`,
       ...(r.turned ? [`  Turned parts were looked at ${r.turned.looks} times, with numbers of about 15 digits.${r.turned.second ? ` ${r.turned.second}, which shares no code with this, looked at the same and agrees.` : ""}`] : []),
       ...(r.ranges ? [`  ${r.ranges.tried} versions were tried over the ranges given: ${r.ranges.how}.`] : []),
       `  Left and right are ${r.model.left === "its own" ? "its own" : "as you face it"}${r.model.leftSaid ? "." : ", as the model does not say."}`);

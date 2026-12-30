@@ -151,7 +151,7 @@ A, B are parts; a side is `left`, `right`, `front`, `back`, `bottom` or `top`.
 | `A touches the middle of B's top` | Of a ball A |
 | `A's left, front and back are level with B's` | Each with the same side of B. One side can be level with another: `A's top is level with B's bottom` |
 | `A's bottom is 9 mm above B's top` | Also `below`, `right of`, `left of`, `in front of`, `behind` |
-| `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. The sides are said once, after B. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
+| `A is 9 mm inside B's left and right` | Each side of A, from the same side of B. The same is `A's left and right are 9 mm inside B's left and right`, with the same sides in the same order. Also `outside`, and of one side: `A's top is 9 mm inside B's top` |
 | `A is centred on B, left to right` | Also `front to back`, `up and down`, or several. With none, all three |
 | `gap is 300 mm` | Two amounts |
 
@@ -171,7 +171,7 @@ meet one.
 **At an angle.** `no parts overlap`, `A is at least 5 mm from B` and the overall size can be asked
 `at lid angle 90°` or `at every lid angle`, before the sentence or after it, with a comma. "Every" is
 each degree from one end to the other, or 21 angles if there are fewer than 20 degrees. The result says how many were
-tried. The other hinges are at 0°. Unless it is asked, **sound** says nothing of any angle but 0°.
+tried. The other hinges are at 0°. Unless it is asked, nothing is looked at but 0°, and the result says so.
 
 **What stands in a cut** touches its sides from within: `its bottom touches the hollow's bottom`.
 
@@ -190,6 +190,10 @@ A sentence is read in every way it can be. If there are two, it is refused and b
 | **cannot be read** | With the line, and the name that was probably meant |
 
 Two parts that overlap with every hinge at 0° are always wrong here. Excusing a pair is not read yet.
+
+**What was not looked at** is listed after the checks, each with the sentence that asks for it: overlap
+as a hinge turns, and whether anything floats. The first line counts them: `sound, but 2 things were not looked at`. After them
+come the ones that need a number, which are ranges of sizes and limits. None of it changes the verdict.
 
 **Ranges.** A model is not sound if any version within its ranges is not. Each length is tried
 at both ends and at steps between, each count at every number (21 of them, if it has more), and
