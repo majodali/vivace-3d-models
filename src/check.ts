@@ -1,6 +1,6 @@
 // Tests what a model claims, on the positions that were worked out.
 
-import type { Model, Overall, Pose, Rule } from "./build.ts";
+import type { Model, Overall, Rule } from "./build.ts";
 import { build } from "./build.ts";
 import type { At, Engine } from "./engines/engine.ts";
 import { own } from "./engines/own.ts";
