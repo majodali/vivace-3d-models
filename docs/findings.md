@@ -232,3 +232,31 @@ What it gives back is held against the volume that it should have.
 Manifold makes the same from quarter prisms, rings and balls. On some 290 random boxes, hollows and posts with one to four
 roundings each, the two engines agreed on every one that was made. The trials found two faults in our own rules, a rim and a floor in one step, and a foot that already went round the corners. Both
 were refusals of what can be made, and both are mended.
+
+## F24. What the engine makes of other primitives
+
+Tried once each, and held against a sum by hand where there is one.
+
+| Right, to at least six digits | |
+|---|---|
+| Pushed | an outline of lines and an arc; tapering to half; twisted by 90° |
+| Spun | a cone, a ring, a quarter turn |
+| Carried along a path | a pipe with a bend, a coil of five turns |
+| Drawn over | a square to a smaller square, straight between |
+| Done to a box | hollowed out, bevelled, mirrored |
+| A surface given by 16 points | its height in the middle, and the volume under it |
+
+Three came out sound, and not as one would work them out, because what was asked for has more than one answer:
+
+- **An edge rounded by 2 mm at one end and 8 mm at the other.** With the radius growing evenly, and an arc at every cut across, 240.4 mm3 goes. The engine takes 246.7.
+- **Three circles, "smooth between".** Its volume is 4,350.9 mm3. With a parabola through the three it would be 4,356.3.
+- **A corner between three roundings of 5, 3 and 8 mm, each stopped 12 mm short of it**, filled by a surface tangent to all six neighbours. With four settings, all taken from the ones it offers:
+
+| Setting | Area | Nearest to the sharp corner | Out of tangent by |
+|---|---|---|---|
+| Degree 3, 15 points | 231.82 mm2 | 4.72 mm | 0.021° |
+| Degree 3, 30 points | 231.74 mm2 | 4.72 mm | 0.012° |
+| Degree 4, 15 points | 209.63 mm2 | 6.94 mm | 0.008° |
+| Degree 2, 10 points | 235.91 mm2 | 4.50 mm | 12.1° |
+
+The first three are tangent for any use, and two of them differ by more than 2 mm. So a blend has to be defined by the language, and not left to an engine.

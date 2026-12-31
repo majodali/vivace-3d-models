@@ -20,6 +20,7 @@ part lid: a box, wall thickness high
 | [docs/status.md](docs/status.md) | Where the work stands and what is next. Read first |
 | [docs/charter.md](docs/charter.md) | Purpose, scope, requirements, approach |
 | [docs/model.md](docs/model.md) | The core model |
+| [docs/construction.md](docs/construction.md) | Construction primitives: what there is, and a proposal for the rest |
 | [docs/decisions.md](docs/decisions.md) | The maintainer's rulings, G1 onward |
 | [docs/findings.md](docs/findings.md) | What the work has taught |
 | [docs/reference.md](docs/reference.md) | What the prototype reads and answers today |

@@ -210,11 +210,12 @@ Recommended, and "Build it this way":
 - Three that are rounded in separate steps, or by different radii, are refused, since how they meet is not settled.
 - The tool says how many edges it rounded.
 
-*Changed while building, for the maintainer to settle:* it was also recommended that an edge named alone, which ends at a rounded corner, be refused.
+*Changed while building:* it was also recommended that an edge named alone, which ends at a rounded corner, be refused.
 That and the first rule cannot both hold. "The top front edge, then the top left one" and "the upright edges, then the top front one" are the same shape on its
 side, so nothing tells the two apart. As built, a rounding rounds **the edges that are named and no others**. So both are made, the edge
-stops at the rounded corner in a crease, and the tool says so, with what to write to go on round. The other way is to refuse both. Then two edges at a corner
-would always have to be named in one step, and could not have different radii.
+stops at the rounded corner in a crease, and the tool says so, with what to write to go on round.
+
+*Kept:* "These are reasonable for a set of default edge combinations for simple constructions like boxes and we can leave those there."
 
 *Built so, open to correction:*
 
@@ -223,3 +224,11 @@ would always have to be named in one step, and could not have different radii.
 - Going round a corner takes a radius no larger than the corner's.
 - At a corner that is not that of a box, nor of a hollow like one, such as the foot of a post on a plate, two roundings are refused unless the
   post's upright edge was rounded first.
+
+## G24. Complex shapes are made from a complete set of primitives
+
+"For more complex shapes we need a complete set of parametric 3D construction primitives that can be combined to define complex 3D shapes.
+Then this question of blending edges at corners becomes more general, e.g. using tangential splines."
+
+*Read as:* the rules of G23 stay as the defaults for boxes. A blend in general is a surface that the author can shape, and they are cases of it.
+What there is, and what could be added in which order, is proposed in [construction.md](construction.md). None of that is settled.
