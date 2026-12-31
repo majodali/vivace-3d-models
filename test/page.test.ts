@@ -134,6 +134,11 @@ test("in a browser", { skip }, async (t) => {
     await p.fill("#source", text("shelf-bracket").replace("front: 4 mm", "front: 40 mm"));
     assert.equal(await verdict(), "not sound");
     assert.match(await p.textContent("#problems"), /comes to where one of these sides is not whole/);
+    await p.fill("#source", "model Lid\n  part lid: a box, 40 mm wide, 30 mm deep, 20 mm high\n    round the lid's left front edge: 10 mm\n    round the lid's top edges: 5 mm\n");
+    assert.equal(await verdict(), "sound");
+    await p.locator("#parts button", { hasText: "lid" }).click();
+    const said = (await p.locator("#part p").allTextContents()).filter((t: string) => /rounded/.test(t));
+    assert.deepEqual(said, ["The edge where lid's left meets lid's front is rounded: 10 mm", "4 edges are rounded by 5 mm, and the rounded corner between them: lid's top edges"]);
   });
   await t.test("a page that was made small says so when something round is written in it", async () => {
     await open("bookshelf");

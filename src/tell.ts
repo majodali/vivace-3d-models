@@ -63,6 +63,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
     for (const s of w.sizes) if (!s.given) out.push(`  ${s.name} is ${say(s.value, s.unit)}${lines(s.from)}`);
     out.push(`  overall: ${sayOverall(w, "mm")}`);
     for (const p of r.inPieces ?? []) out.push(`  ${p.part} is in ${p.pieces} separate pieces`);
+    for (const x of r.rounded ?? []) out.push(`  ${x.text}${lines([x.at])}`);
     if (r.mass) out.push(`  mass is ${say(r.mass, "kg")}`);
   }
   if (w && r.model && parts && places.length) {

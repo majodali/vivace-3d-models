@@ -10,8 +10,11 @@ export const axes: Axis[] = ["x", "y", "z"];
 export type Box = Record<Axis, [Fraction, Fraction]>;
 /** A whole shape, with nothing done to it. A ball is held as the box round it. So is a cylinder, with which way its axis runs. */
 export interface Form { kind: Kind; box: Box; along?: Axis }
-/** One thing done to make a solid. A rounding is of an edge along a direction, held as a box with no width in the other two. */
-export type Step = { do: "start" | "add" | "keep" | "cut"; form: Form } | { do: "round"; along: Axis; edge: Box; by: Fraction };
+/** A straight edge along a direction, held as a box with no width in the other two. `round`: it was named with all the others round a
+ *  side, or round two, and these are the directions that those sides face along. */
+export interface Edge { along: Axis; box: Box; round?: Axis[] }
+/** One thing done to make a solid. Edges that are rounded in one step are rounded together. */
+export type Step = { do: "start" | "add" | "keep" | "cut"; form: Form } | { do: "round"; edges: Edge[]; by: Fraction };
 /** What is made by some steps, in their order. `box` is that of the shape it starts with. */
 export interface Solid {
   box: Box; steps: Step[];
@@ -77,7 +80,7 @@ export function pieces(s: Solid): Box[] {
 
 /** It goes along with its pieces, so that how deep something is in it does not depend on how it would be cut up there. */
 export function placed(s: Solid, move: (b: Box) => Box): Solid {
-  const to = solidOf(s.steps.map((step): Step => (step.do === "round" ? { ...step, edge: move(step.edge) } : { ...step, form: { ...step.form, box: move(step.form.box) } })));
+  const to = solidOf(s.steps.map((step): Step => (step.do === "round" ? { ...step, edges: step.edges.map((e) => ({ ...e, box: move(e.box) })) } : { ...step, form: { ...step.form, box: move(step.form.box) } })));
   known.set(to, pieces(s).map(move));
   return to;
 }

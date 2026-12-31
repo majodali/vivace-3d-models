@@ -199,3 +199,27 @@ Both that and a search by halving were tried ([findings.md, F19](findings.md)). 
 
 *Built so, open to correction:* "every" is said once, and the last name has "and" before it. A name that is said twice, or an angle
 that is given for one of several, is refused with the sentence to write. What cannot be settled does not hold.
+
+## G23. How rounded edges meet at a corner
+
+Recommended, and "Build it this way":
+
+- Two edges at a corner run into each other. That is one shape, whichever way it is made, and in one step or two.
+- Three edges at a corner leave an eighth of a ball, if they are named in one step, with one radius.
+- `the lid's top edges` are all those round its top, and at a corner that was rounded before, the rounding goes on round it.
+- Three that are rounded in separate steps, or by different radii, are refused, since how they meet is not settled.
+- The tool says how many edges it rounded.
+
+*Changed while building, for the maintainer to settle:* it was also recommended that an edge named alone, which ends at a rounded corner, be refused.
+That and the first rule cannot both hold. "The top front edge, then the top left one" and "the upright edges, then the top front one" are the same shape on its
+side, so nothing tells the two apart. As built, a rounding rounds **the edges that are named and no others**. So both are made, the edge
+stops at the rounded corner in a crease, and the tool says so, with what to write to go on round. The other way is to refuse both. Then two edges at a corner
+would always have to be named in one step, and could not have different radii.
+
+*Built so, open to correction:*
+
+- Several edges are written `the lid's top front, top left and left front edges`, and all those round two sides `the lid's top and bottom edges`.
+- Refused, as each can be read in two ways: `top front edges`, `top and front edge`, and `top and left front edges`, which names a side and an edge.
+- Going round a corner takes a radius no larger than the corner's.
+- At a corner that is not that of a box, nor of a hollow like one, such as the foot of a post on a plate, two roundings are refused unless the
+  post's upright edge was rounded first.

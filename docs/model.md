@@ -44,7 +44,7 @@ A part or volume can be **made from** shapes:
 | `add S` | What there was, and S (union) |
 | `keep within S` | Only what is also in S (intersection) |
 | `cut S` | What there was, without S (subtraction) |
-| `round EDGE: r` | The edge replaced by a surface tangent to both sides |
+| `round EDGES: r` | Each edge that is named, and no other, replaced by a surface tangent to both its sides (G23) |
 
 Steps are taken **in the order written**. This is the one place where order
 matters, because joining and then cutting is not cutting and then joining.
@@ -238,11 +238,13 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    | `at every left angle` | With the other hinges at 0° | Whatever the others do |
    | `at every left angle and right angle` | Every combination of the two | One after the other, or both at the same angle |
    | `no parts float` | All are linked to each other | All are held up |
+   | `round the lid's edges` | All twelve, those underneath too | Those that can be seen |
+   | `round the lid's top front edge`, once the upright edges are rounded | That one, which stops at the rounded corners | It goes on round them, as CAD programs have it |
    | `at most 2.4 m long` | Its longest side, whichever way that lies | From left to right |
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
-7. **How two roundings meet at a corner.** Two edges of a box that end at one corner, both rounded. The two arcs can run into each other in a crease, as a
-   router leaves it, or be blended as a ball that rolls along all of it would. And where a rounded edge runs into a hole or ends at something round, it
-   can stop, go on or go round. Until this is settled the prototype refuses them all.
+7. **Where a rounded edge ends.** Two edges at a corner, three in one step, and an edge that comes to a rounded corner are settled (G23). Not settled are three
+   by different radii, a corner where a post stands on a plate, and an edge that runs into a hole or ends at something round. It
+   can stop there, go on or go round. Until this is settled the prototype refuses them.
 8. **Roots** (G17). How a model names the objects that others must be connected to, and
    which parts belong to which. Until then there is one structure, the largest.

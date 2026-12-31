@@ -4,12 +4,16 @@
 import type { Fraction } from "./fraction.ts";
 import { meant, type Problem, told } from "./outline.ts";
 import { type Allowance, type Change, type Definition, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, type Way, wholeNumber } from "./read.ts";
-import { type Axis, type Kind as ShapeKind, listed, type Names, type Place, readSentence, type Sentence, spokenOf, type Term } from "./sentence.ts";
+import { type Axis, axisOf, type Kind as ShapeKind, listed, type Names, type Place, readSentence, type Sentence, type Side, sides, spokenOf, type Term } from "./sentence.ts";
 import { type Amount, isA, type Kind, readAmount, say } from "./units.ts";
 
 export interface Size extends SizeLine { changed: boolean }
 export interface Shape { name: string; at: number; kind: ShapeKind; along?: Axis; endless?: boolean; dimensions: { by: Term; which: Way }[]; allowance?: Allowance }
-export type Step = { do: "start" | "add" | "keep" | "cut"; shape: Shape } | { do: "round"; a: Place; b: Place; by: Term; at: number };
+export type Step = { do: "start" | "add" | "keep" | "cut"; shape: Shape } | Rounding;
+/** An edge, by the two sides that meet there. `round`: those of the two that are named with all their edges. */
+export interface Named { a: Place; b: Place; round?: Side[] }
+/** `said`: how the edges are called, if they are named as several. */
+export interface Rounding { do: "round"; edges: Named[]; by: Term; at: number; said?: string }
 export interface Part {
   name: string; at: number;
   /** It is one shape, which has its name, and what is done to that. Otherwise each shape has a name of its own. */
@@ -166,24 +170,62 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     return amount ? { is: "number", amount } : { is: "size", name: text };
   }
 
-  /** "the edge where the foot's top meets the upright's front", or "the lid's top front edge" */
+  /** Which edges a rounding is of: "the edge where the foot's top meets the upright's front", "the lid's top front edge", "the lid's top front and top left
+   *  edges", all of those round a side, "the lid's top edges", or all twelve, "the lid's edges" (G23). */
   function rounding({ edge, by, at, part: p, place: now }: (typeof edges)[number]): void {
     const r = length(by, at);
-    const short = /^(.*(?:'s|(?<=s)')|its) (\w+) (\w+) edge$/.exec(edge.replace(/’/g, "'"));
-    const text = short ? `${short[1]} ${short[2]} meets ${short[1]} ${short[3]}` : /^the edge where (.+)$/.exec(edge)?.[1];
-    if (!text) return wrong(`"${edge}" does not say which edge. It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge", one at a time.`, at);
-    const got = readSentence(text, p.plain ? { ...names, its: p.name } : names);
-    if ("problem" in got) return wrong(got.problem, at);
-    const s = got.sentence;
-    if (s.form !== "meets") return wrong(`"${edge}" does not say which edge. It is written "the edge where the foot's top meets the upright's front".`, at);
-    for (const place of [s.a, s.b]) {
-      const made = p.steps.findIndex((x) => x.do !== "round" && x.shape.name === place.of);
-      const step = p.steps[made];
-      if (!step || step.do === "round") return wrong(`${place.of} is not one of the shapes that ${p.name} is made from.`, at);
-      if (made > now) return wrong(`${place.of} comes after this, and steps are taken in the order written.`, at, step.shape.at);
-      if (step.shape.kind !== "box") return wrong(`This version rounds a straight edge, where two flat sides meet, and ${place.of} is a ${step.shape.kind}.`, at);
+    const got = edgesOf(edge.replace(/’/g, "'"));
+    if (typeof got === "string") return wrong(got, at);
+    const found: Named[] = [];
+    for (const { text, round } of got.pairs) {
+      const read = readSentence(text, p.plain ? { ...names, its: p.name } : names);
+      if ("problem" in read) return wrong(got.said ? read.problem.replace(`"${text}"`, `"${edge}"`) : read.problem, at);
+      const s = read.sentence;
+      if (s.form !== "meets") return wrong(`"${edge}" does not say which edge. It is written "the edge where the foot's top meets the upright's front".`, at);
+      for (const place of [s.a, s.b]) {
+        const made = p.steps.findIndex((x) => x.do !== "round" && x.shape.name === place.of);
+        const step = p.steps[made];
+        if (!step || step.do === "round") return wrong(`${place.of} is not one of the shapes that ${p.name} is made from.`, at);
+        if (made > now) return wrong(`${place.of} comes after this, and steps are taken in the order written.`, at, step.shape.at);
+        if (step.shape.kind !== "box") return wrong(`This version rounds a straight edge, where two flat sides meet, and ${place.of} is a ${step.shape.kind}.`, at);
+      }
+      found.push({ a: s.a, b: s.b, ...(round.length ? { round } : {}) });
     }
-    if (r) p.steps[now] = { do: "round", a: s.a, b: s.b, by: r, at };
+    if (r) p.steps[now] = { do: "round", edges: found, by: r, at, ...(got.said ? { said: `${found[0]!.a.of}'s ${got.said}` } : {}) };
+  }
+  /** Each edge as the two sides that meet there, or why this does not say which edges. `round`: those of its sides that are named with all their edges. */
+  function edgesOf(edge: string): { pairs: { text: string; round: Side[] }[]; said?: string } | string {
+    const long = /^the edge where (.+)$/.exec(edge)?.[1];
+    if (long) return { pairs: [{ text: long, round: [] }] };
+    const how = `It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge". Of several, "the lid's top edges" are all those round its top, and "the lid's edges" are all twelve.`;
+    const m = /^(.*(?:'s|(?<=s)')|its)(?: (.+))? (edges?)$/.exec(edge);
+    if (!m) return `"${edge}" does not say which edge${/edges$/.test(edge) ? "s" : ""}. ${how}`;
+    const [, of, which = "", word] = m;
+    const pair = (a: string, b: string, round: Side[] = []) => ({ text: `${of} ${a} meets ${of} ${b}`, round });
+    const isSide = (w: string): w is Side => (sides as readonly string[]).includes(w);
+    const items = which ? which.split(/, and |, | and /).map((t) => t.split(" ")) : [];
+    const known = items.every((ws) => ws.length < 3 && ws.every(isSide));
+    if (word === "edge") {
+      if (items.length === 1 && items[0]!.length === 2) return { pairs: [pair(...(items[0] as [string, string]))] };
+      if (known && items.length === 1) return `A ${which} has four edges. Write "${of} ${which} edges" for all four, or the other side as well for one of them, as in "${of} ${which} ${/top|bottom/.test(which) ? "front" : "top"} edge".`;
+      const [one, other, ...more] = items.flat() as Side[];
+      if (known && items.length === 2 && !more.length && axisOf[one!] !== axisOf[other!]) return `"${which} edge" can be read in two ways. Write "${of} ${one} ${other} edge" for the one where the two meet, or "${of} ${which} edges" for all those round both.`;
+      if (known && items.length) return `"${which}" are more than one, so write "${of} ${which} edges".`;
+      return `"${edge}" does not say which edge. ${how}`;
+    }
+    if (!known) return `"${edge}" does not say which edges. ${how}`;
+    if (items.length > 1 && which !== listed(items.map((ws) => ws.join(" ")))) return `"${which}" is written "${listed(items.map((ws) => ws.join(" ")))}".`;
+    const [ones, twos] = [items.filter((ws) => ws.length === 1).flat() as Side[], items.filter((ws) => ws.length === 2) as [Side, Side][]];
+    if (ones.length && twos.length) return `"${which} edges" can be read in two ways: "${ones[0]}" can be all the edges round the ${ones[0]}, or go with a word beside it. Write each edge with both its sides, as in "${of} top front, top left and left front edges", or all those round a side in a step of their own.`;
+    if (items.length === 1 && twos.length) return `"${which} edges" can be read in two ways. Write "${of} ${which} edge" for the one where the two meet, or "${of} ${twos[0]!.join(" and ")} edges" for all those round both.`;
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((w) => b.includes(w));
+    const twice = items.find((a, i) => items.slice(0, i).some((b) => same(a, b)));
+    if (twice) return `"${twice.join(" ")}" is there twice.`;
+    if (twos.length) return { pairs: twos.map(([a, b]) => pair(a, b)), said: `${which} edges` };
+    const all = ones.length ? ones : [...sides];
+    const across = (a: Side, b: Side) => axisOf[a] === axisOf[b];
+    const pairs = sides.flatMap((a, i) => sides.slice(i + 1).filter((b) => !across(a, b) && (all.includes(a) || all.includes(b))).map((b) => pair(a, b, [a, b].filter((x) => all.includes(x)))));
+    return { pairs, said: which ? `${which} edges` : "edges" };
   }
 
   function noUnit(name: string): string {

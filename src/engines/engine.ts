@@ -2,6 +2,7 @@
 // numbers come back, so nothing here depends on whose engine it is.
 
 import type { Turn } from "../motion.ts";
+import type { Before } from "../rounding.ts";
 import type { Axis } from "../sentence.ts";
 import type { Solid } from "../solids.ts";
 
@@ -18,13 +19,16 @@ export interface Engine {
 
 export type V = [number, number, number];
 export interface Span { from: V; to: V }
+/** Of a rounding: how many corners it went on round that were rounded before, and where it met an edge that was rounded before in a crease. */
+export interface Round { step: number; corners: number; creases: { edge: number; before: Before }[] }
 /** `bodies`: how many separate pieces it is in. */
-export interface Made { volume: number; surface: number; box: Span; bodies: number }
-/** Why it could not be made, and at which step. "nothing": nothing is left. "edge": there is no such edge by then.
+export interface Made { volume: number; surface: number; box: Span; bodies: number; rounds: Round[] }
+/** Why it could not be made, at which step, and of a rounding at which of its edges, and with which other. "nothing": nothing is left. "edge": there is no such edge by then.
  *  "round": the edge cannot be rounded so far. "reach": the rounding would come to
  *  where one of the two sides is cut away, or something else stands. "runs": the edge does not end where the two sides that were named do,
- *  but goes on, round a corner or straight. "fails": the engine cannot do it, and does not say why. */
-export interface NotMade { not: "nothing" | "edge" | "round" | "reach" | "runs" | "fails"; step: number }
+ *  but goes on, round a corner or straight. "again": it is rounded already. "third", "tight" and "corner" are those of
+ *  rounding.ts. "fails": the engine cannot do it, and does not say why. */
+export interface NotMade { not: "nothing" | "edge" | "round" | "reach" | "runs" | "again" | "third" | "tight" | "corner" | "fails"; step: number; edge?: number; other?: number; before?: Before }
 /** Corners of triangles, three by three, with the direction that the surface faces there. And its edges, as pairs of ends. */
 export interface Skin { corners: V[]; facing: V[]; edges: V[] }
 

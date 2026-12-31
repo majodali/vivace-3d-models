@@ -55,6 +55,25 @@ test("a second engine that finds something else is not passed over", () => {
   assert.deepEqual(r.problems.map((p) => p.text), ["OpenCascade and Manifold do not agree on what bracket is: its volume is about 23839.933 mm3 by one, and about 24077.784 mm3 by the other. One of them is wrong, so neither is to be relied on here."]);
 });
 
+test("how many edges were rounded is told, and where one ends", () => {
+  const rounded = (body: string) => run(model(`${lid}${body}`)).rounded!.map((x) => x.text + lines([x.at]));
+  assert.deepEqual(rounded("  round the lid's edges: 5 mm"), ["12 edges are rounded by 5 mm: lid's edges [line 4]"]);
+  assert.deepEqual(rounded(`  round ${uprights}: 10 mm\n  round the lid's top and bottom edges: 5 mm`), [
+    "4 edges are rounded by 10 mm: lid's left front, left back, right front and right back edges [line 4]",
+    "8 edges are rounded by 5 mm, and the 8 rounded corners between them: lid's top and bottom edges [line 5]",
+  ]);
+  assert.deepEqual(rounded("  round the lid's left front edge: 10 mm\n  round the lid's top edges: 5 mm"), ["4 edges are rounded by 5 mm, and the rounded corner between them: lid's top edges [line 5]"]);
+  assert.deepEqual(rounded("  round the lid's left front edge: 10 mm\n  round the lid's top front edge: 5 mm"), [
+    `the rounding of the edge where lid's top meets lid's front ends in a crease at the edge where lid's left meets lid's front, rounded before it. To go on round, round "lid's top edges" [line 5]`,
+  ]);
+  // it could not go round by more than the corner is rounded
+  assert.deepEqual(rounded("  round the lid's left front edge: 4 mm\n  round the lid's top front edge: 5 mm"), [
+    "the rounding of the edge where lid's top meets lid's front ends in a crease at the edge where lid's left meets lid's front, rounded before it [line 5]",
+  ]);
+  const source = model(`${lid}  round the lid's edges: 5 mm`);
+  assert.match(tell(run(source), source), /Worked out\n  overall: .*\n  12 edges are rounded by 5 mm: lid's edges \[line 4\]\n/);
+});
+
 test("what it rests on is told", () => {
   const all = tell(run(file), file);
   assert.match(all, /bracket was made by OpenCascade\. .* right to about one part in a million\. Manifold, .* agrees, as closely as those allow: to 0\.1 %\./);
@@ -79,6 +98,11 @@ const step = `part step:
     its bottom touches the low's top
     its left and back are level with the low's
 `;
+const lid = "part lid: a box, 40 mm wide, 30 mm deep, 20 mm high\n";
+const uprights = "the lid's left front, left back, right front and right back edges";
+const post_ = "part plate:\n  start with foot: a box, 100 mm wide, 100 mm deep, 10 mm high\n  add post: a box, 40 mm wide, 30 mm deep, 40 mm high\n    its bottom touches the foot's top\n    it is centred on the foot, left to right and front to back\n";
+const tray = "part tray: a box, 100 mm wide, 80 mm deep, 30 mm high\n  cut hollow: a box, 90 mm wide, 70 mm deep, 25 mm high\n    it is centred on the tray, left to right and front to back\n    its top is level with the tray's top\n";
+const volume_ = (mm3: number, of = "lid") => `expect:\n  the ${of}'s volume is ${mm3} mm3`;
 const cases: Record<string, [what: string, source: string, told: string[]][]> = {
   "allowances": [
     ["the worst of them counts", changed(["its axis is 12 mm inside", "its axis is 11.3 mm inside"]),
@@ -114,15 +138,69 @@ const cases: Record<string, [what: string, source: string, told: string[]][]> = 
     ["something round", changed(["the foot's top meets the upright's front", "the foot's top meets bolt hole left's front"]),
       ["cannot be read", "This version rounds a straight edge, where two flat sides meet, and bolt hole left is a cylinder. [line 26]"]],
     ["all edges", changed(["the edge where the foot's top meets the upright's front", "the edges"]),
-      ["cannot be read", `"the edges" does not say which edge. It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge", one at a time. [line 26]`]],
-    ["two that share a corner", model(`${step}  round the low's top front edge: 5 mm\n  round the low's left front edge: 5 mm`),
-      ["not sound", "The edge where low's left meets low's front does not end where they do. It goes on, round a corner that is rounded already or along something else, and this version does not say how a rounding would end there. [line 9]"]],
+      ["cannot be read", `"the edges" does not say which edges. It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge". Of several, "the lid's top edges" are all those round its top, and "the lid's edges" are all twelve. [line 26]`]],
+    ["two that share a corner", model(`${step}  round the low's top front edge: 5 mm\n  round the low's top left edge: 5 mm\n${volume_(179315, "step")}`),
+      ["sound", "yes: step's volume is about 179315 mm3"]],
     ["an edge that is part of a longer one", model(`${step}  round the edge where the low's left meets the low's back: 5 mm`),
-      ["not sound", "The edge where low's left meets low's back does not end where they do. It goes on, round a corner that is rounded already or along something else, and this version does not say how a rounding would end there. [line 8]"]],
+      ["not sound", "The edge where low's left meets low's back does not end where they do. It goes on along something else, and this version does not say how a rounding would end there. [line 8]"]],
     ["before what it is on is there", changed([/    round the edge.*\n/, ""], ["    add upright", "    round the edge where the foot's top meets the upright's front: 4 mm\n    add upright"]),
       ["cannot be read", "upright comes after this, and steps are taken in the order written. [lines 14, 15]"]],
     ["by nothing", changed(["front: 4 mm", "front: 0 mm"]),
       ["cannot be read", "A length here has to be more than nothing. [line 26]"]],
+  ],
+  "several edges": [
+    ["all of them", model(`${lid}  round the lid's edges: 5 mm\n${volume_(22236)}`),
+      ["sound", "yes: lid's volume is about 22236 mm3"]],
+    ["all round one side", model(`${lid}  round the lid's top edges: 5 mm\n${volume_(23297)}`),
+      ["sound", "yes: lid's volume is about 23296.8 mm3"]],
+    ["all round two", model(`${lid}  round its top and bottom edges: 5 mm\n${volume_(22594)}`),
+      ["sound", "yes: lid's volume is about 22593.7 mm3"]],
+    ["three that are named", model(`${lid}  round the lid's top front, top left and left front edges: 5 mm\n${volume_(23538)}`),
+      ["sound", "yes: lid's volume is about 23538.1 mm3"]],
+    ["on round corners that are rounded", model(`${lid}  round ${uprights}: 10 mm\n  round the lid's top edges: 5 mm\n${volume_(21662)}`),
+      ["sound", "yes: lid's volume is about 21661.8 mm3"]],
+    ["the foot of a post", model(`${post_}  round the post's left front, left back, right front and right back edges: 6 mm\n  round the post's bottom edges: 5 mm\n${volume_(147497, "plate")}`),
+      ["sound", "yes: plate's volume is about 147497 mm3"]],
+    ["the floor of a hollow", model(`${tray}  round the hollow's bottom edges: 5 mm\n${volume_(84169, "tray")}`),
+      ["sound", "yes: tray's volume is about 84169 mm3"]],
+    ["the third edge in another step", model(`${lid}  round the lid's top front and top left edges: 5 mm\n  round the lid's left front edge: 5 mm`),
+      ["not sound", `Three rounded edges would meet at one corner, where lid's left, lid's front and lid's top do, and they are not all rounded in one step, so it is not said how they meet. Name the three in one step. Or round one of them first, and then all the edges round the side that it ends at, as in "round lid's top edges: 5 mm". [lines 5, 4]`]],
+    ["round a corner that is too tight", model(`${lid}  round ${uprights}: 4 mm\n  round the lid's top edges: 5 mm`),
+      ["not sound", "The edge where lid's left meets lid's front is rounded by 4 mm, and a rounding of 5 mm cannot go round so tight a corner. Round lid's top edges by no more than 4 mm, or that edge by 5 mm or more. [lines 5, 4]"]],
+    ["the foot of a post with sharp edges", model(`${post_}  round the post's bottom edges: 5 mm`),
+      ["not sound", "Two roundings would meet where the edge where post's left meets post's bottom and the edge where post's front meets post's bottom end, and it is not said how. That is not a corner of a box, nor of a hollow like one: it is such as at the foot of a post on a plate. If the upright edge of such a post is rounded first, all the edges round its foot can be rounded after it. [line 8]"]],
+    ["an edge that is rounded already", model(`${lid}  round the lid's top front edge: 5 mm\n  round the lid's edges: 5 mm`),
+      ["not sound", "The edge where lid's front meets lid's top is rounded already, by 5 mm. [lines 5, 4]"]],
+    ["too much for them", model(`${lid}  round the lid's edges: 10 mm`),
+      ["not sound", "OpenCascade cannot round lid's edges by 10 mm. Most often there is not room for so much. [line 4]"]],
+    ["of a part made from several", model(`${post_}  round the plate's top edges: 5 mm`),
+      ["cannot be read", `"the plate's top edges" cannot be read: plate is made from several shapes, so say it of one of them: foot and post. [line 8]`]],
+    ["of a cylinder", model("part rod: a cylinder, 30 mm across, 80 mm high, standing\n  round the rod's top edges: 2 mm"),
+      ["cannot be read", "This version rounds a straight edge, where two flat sides meet, and rod is a cylinder. [line 4]"]],
+    ["of what is not there", model(`${lid}  round the box's edges: 5 mm`),
+      ["cannot be read", `"the box's edges" cannot be read: there is no part called "box". [line 4]`]],
+  ],
+  "which edges": [
+    ["one edge of a top", model(`${lid}  round the lid's top edge: 5 mm`),
+      ["cannot be read", `A top has four edges. Write "the lid's top edges" for all four, or the other side as well for one of them, as in "the lid's top front edge". [line 4]`]],
+    ["one, or all round both", model(`${lid}  round the lid's top front edges: 5 mm`),
+      ["cannot be read", `"top front edges" can be read in two ways. Write "the lid's top front edge" for the one where the two meet, or "the lid's top and front edges" for all those round both. [line 4]`]],
+    ["the same the other way", model(`${lid}  round the lid's top and front edge: 5 mm`),
+      ["cannot be read", `"top and front edge" can be read in two ways. Write "the lid's top front edge" for the one where the two meet, or "the lid's top and front edges" for all those round both. [line 4]`]],
+    ["a side and an edge", model(`${lid}  round the lid's top and left front edges: 5 mm`),
+      ["cannot be read", `"top and left front edges" can be read in two ways: "top" can be all the edges round the top, or go with a word beside it. Write each edge with both its sides, as in "the lid's top front, top left and left front edges", or all those round a side in a step of their own. [line 4]`]],
+    ["an edge and sides", model(`${lid}  round the lid's top front, left and right edges: 5 mm`),
+      ["cannot be read", `"top front, left and right edges" can be read in two ways: "left" can be all the edges round the left, or go with a word beside it. Write each edge with both its sides, as in "the lid's top front, top left and left front edges", or all those round a side in a step of their own. [line 4]`]],
+    ["more than one edge", model(`${lid}  round the lid's top front and top left edge: 5 mm`),
+      ["cannot be read", `"top front and top left" are more than one, so write "the lid's top front and top left edges". [line 4]`]],
+    ["the same one twice", model(`${lid}  round the lid's top front and front top edges: 5 mm`),
+      ["cannot be read", `"front top" is there twice. [line 4]`]],
+    ["two that never meet", model(`${lid}  round the lid's top bottom and top left edges: 5 mm`),
+      ["cannot be read", `"the lid's top bottom and top left edges" cannot be read: a top and a bottom do not meet in an edge. [line 4]`]],
+    ["no and", model(`${lid}  round the lid's top, bottom edges: 5 mm`),
+      ["cannot be read", `"top, bottom" is written "top and bottom". [line 4]`]],
+    ["another word", model(`${lid}  round the lid's upper edges: 5 mm`),
+      ["cannot be read", `"the lid's upper edges" does not say which edges. It is written "the edge where the foot's top meets the upright's front", or "the lid's top front edge". Of several, "the lid's top edges" are all those round its top, and "the lid's edges" are all twelve. [line 4]`]],
   ],
   "steps": [
     ["nothing is left", changed(["its top is level with the upright's top", "its bottom is 1 mm above the upright's top"]),

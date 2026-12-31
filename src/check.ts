@@ -1,8 +1,8 @@
 // Tests what a model claims, on the positions that were worked out.
 
-import type { Model, Overall, Rule, Shape } from "./build.ts";
+import type { Model, Named, Overall, Rounding, Rule, Shape } from "./build.ts";
 import { build, shapesOf } from "./build.ts";
-import type { At, Engine, Engines, Span } from "./engines/engine.ts";
+import type { At, Engine, Engines, NotMade, Round, Span } from "./engines/engine.ts";
 import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
 import { type Angles, type Motion, motionOf, roundTurned } from "./motion.ts";
@@ -47,6 +47,8 @@ export interface Report {
   searched?: { looks: number; fine?: number; close?: number };
   /** Parts that are in more than one piece, and in how many. It is told, and nothing is made of it. */
   inPieces?: { part: string; pieces: number }[];
+  /** Of each rounding that takes in several edges, how many. And where one stops at an edge that was rounded before (G23). */
+  rounded?: Rounded[];
   /** What only a full engine could make, and which one did. `second` made the same, and is within so much of it, as a part of 1. */
   made?: { parts: string[]; by: string; second?: { name: string; within: number } };
   /** How many versions were tried over the ranges that sizes have, and which. */
@@ -54,6 +56,8 @@ export interface Report {
   volume?: Fraction;
   mass?: Fraction;
 }
+
+export interface Rounded { part: string; /** The number of the step in that part. */ step: number; text: string; at: number }
 
 /** Does it take a full engine, or is a second one of use? So that neither is loaded for nothing. */
 export function wanted(models: Definition[]): { full: boolean; second: boolean } {
@@ -129,6 +133,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   const split = !sized ? [] : w.parts.map((p) => ({ part: p.part.name, pieces: measured(p.solid).bodies })).filter((p) => p.pieces > 1);
   const volumes = w.parts.map((p) => (sized ? measured(p.solid).volume : p.solid.curved ? Fraction.zero : volume(p.solid)));
   const curved = w.parts.some((p) => p.solid.curved);
+  const rounded = !sized ? [] : w.parts.flatMap((p) => (p.solid.curved ? roundings(p, measured(p.solid).rounds ?? []) : []));
   const cubic = new Fraction(1n, 10n ** 9n); // mm3 in m3
   const mass = (sized || !curved) && model.parts.every((p) => p.madeOf)
     ? volumes.reduce((t, v, i) => t.add(v.mul(cubic).mul(model.parts[i]!.madeOf!.density.value)), Fraction.zero)
@@ -144,7 +149,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
 
   const expected = changes.length ? [] : model.expect.map((e) => ("sentence" in e ? tryRule(e, true) : tryOverall(e)));
   return {
-    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), ...(searched.looks ? { searched } : {}), ...(made ? { made } : {}), ...(split.length ? { inPieces: split } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
+    name, changes, model, worked: w, unasked: unasked(model), ...(moves ? { motion: motion! } : {}), ...(looks ? { turned: { looks, ...(second ? { second: second.name } : {}) } } : {}), ...(searched.looks ? { searched } : {}), ...(made ? { made } : {}), ...(split.length ? { inPieces: split } : {}), ...(rounded.length ? { rounded } : {}), mustHold, problems, volume: volumes.reduce((a, b) => a.add(b), Fraction.zero), ...(mass ? { mass } : {}),
     ...(ranges ? { ranges: { tried: ranges.tried, how: ranges.how } } : {}),
     verdict: problems.length ? "not sound" : "sound",
     expected,
@@ -170,11 +175,11 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   }
 
   /** What it is made of, how much of it can be painted, and the box round it. */
-  function measured(s: Solid): { volume: Fraction; surface: Fraction; box: Box; bodies: number } {
+  function measured(s: Solid): { volume: Fraction; surface: Fraction; box: Box; bodies: number; rounds?: Round[] } {
     if (!s.curved) return { volume: volume(s), surface: surface(s), box: round(pieces(s)), bodies: groups(pieces(s).map(wholeBox), (a, b) => meeting(a, b).touch).length };
     const m = needed().make(s);
     if ("not" in m) throw new Error(`${full!.name} cannot make a shape on its own.`);
-    return { volume: digits(m.volume), surface: digits(m.surface), box: boxOf(m.box), bodies: m.bodies };
+    return { volume: digits(m.volume), surface: digits(m.surface), box: boxOf(m.box), bodies: m.bodies, rounds: m.rounds };
   }
   /** A length that an engine found, without the digits that only its rounding made. */
   function length(mm: number): Fraction {
@@ -199,8 +204,11 @@ export function check(models: Definition[], name: string, changes: Change[] = []
       if (s.do !== "round" || step.do !== "round") continue;
       const own = (n: string) => p.shapes.find((x) => x.shape.name === n)!.box;
       if (step.by.sign() <= 0) return wrong(`${name} would be rounded by ${say(step.by, "mm")}.`, s.at);
-      const within = (box: Box) => axes.every((x) => x === step.along || (step.edge[x][0].compare(box[x][0]) >= 0 && step.edge[x][0].compare(box[x][1]) <= 0));
-      if (!within(own(s.a.of)) || !within(own(s.b.of)) || step.edge[step.along][1].compare(step.edge[step.along][0]) <= 0) return wrong(`${sayPlace(s.a)} and ${sayPlace(s.b)} do not meet, so there is no edge there to round.`, s.at);
+      for (const [k, { along, box: edge }] of step.edges.entries()) {
+        const { a, b } = s.edges[k]!;
+        const within = (box: Box) => axes.every((x) => x === along || (edge[x][0].compare(box[x][0]) >= 0 && edge[x][0].compare(box[x][1]) <= 0));
+        if (!within(own(a.of)) || !within(own(b.of)) || edge[along][1].compare(edge[along][0]) <= 0) return wrong(`${sayPlace(a)} and ${sayPlace(b)} do not meet, so there is no edge there to round.`, s.at);
+      }
     }
     const last = (i: number) => { const s = steps[i]!; return s.do === "round" ? "" : s.do === "keep" ? `it is kept within ${s.shape.name}` : `${s.shape.name} is cut from it`; };
     const all = shapesOf(p.part).slice(1);
@@ -209,16 +217,46 @@ export function check(models: Definition[], name: string, changes: Change[] = []
     if (!("not" in m)) return [];
     const s = steps[m.step]!;
     const at = s.do === "round" ? s.at : s.shape.at;
-    if (s.do === "round") {
-      const edge = `the edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)}`;
-      const by = p.solid.steps[m.step] as { by: Fraction };
-      if (m.not === "edge") return wrong(`There is no edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)}, once the steps before it are taken.`, at);
-      if (m.not === "runs") return wrong(`${edge[0]!.toUpperCase()}${edge.slice(1)} does not end where they do. It goes on, round a corner that is rounded already or along something else, and this version does not say how a rounding would end there.`, at);
-      if (m.not === "reach") return wrong(`Rounding ${edge} by ${say(by.by, "mm")} comes to where one of these sides is not whole, or something else stands, and how it goes on there is not said. Round by less, or put the rounding before the step that is in its way.`, at);
-      return wrong(`${full!.name} cannot round ${edge} by ${say(by.by, "mm")}. Most often there is not room for so much.`, at);
-    }
+    if (s.do === "round") return notRounded(p, s, m).map((text) => ({ text, at: [...new Set([at, ...(m.before ? [(steps[m.before.step] as Rounding).at] : [])])] }));
     if (m.not === "nothing") return wrong(`Nothing is left of ${name}, once ${last(m.step)}.`, p.part.at, at);
     return wrong(`${full!.name} cannot make ${name}: it fails at ${s.shape.name}.`, at);
+  }
+
+  function notRounded(p: Placed, s: Rounding, m: NotMade): string[] {
+    const by = (step: number) => say((p.solid.steps[step] as { by: Fraction }).by, "mm");
+    const named = m.edge === undefined ? undefined : s.edges[m.edge];
+    if (!named) return [`${full!.name} cannot round ${s.said ?? theEdge(s.edges[0]!)} by ${by(m.step)}. Most often there is not room for so much.`];
+    const edge = theEdge(named);
+    const old = m.before && (p.part.steps[m.before.step] as Rounding).edges[m.before.edge]!;
+    const other = m.other === undefined ? old : s.edges[m.other]!;
+    const sides = [...new Set([named, other, old].flatMap((e) => (e ? [sayPlace(e.a), sayPlace(e.b)] : [])))];
+    switch (m.not) {
+      case "edge": return [`There is no edge where ${sayPlace(named.a)} meets ${sayPlace(named.b)}, once the steps before it are taken.`];
+      case "again": return [`${capital(edge)} is rounded already, by ${by(m.before!.step)}.`];
+      case "runs": return [`${capital(edge)} does not end where they do. It goes on along something else, and this version does not say how a rounding would end there.`];
+      case "reach": return [`Rounding ${edge} by ${by(m.step)} comes to where one of these sides is not whole, or something else stands, and how it goes on there is not said. Round by less, or put the rounding before the step that is in its way.`];
+      case "third": return [`Three rounded edges would meet at one corner, where ${listed(sides)} do, and they are not all rounded in one step, so it is not said how they meet. Name the three in one step. Or round one of them first, and then all the edges round the side that it ends at, as in "round ${named.a.of}'s top edges: ${by(m.step)}".`];
+      case "tight": return [`${capital(theEdge(old!))} is rounded by ${by(m.before!.step)}, and a rounding of ${by(m.step)} cannot go round so tight a corner. Round ${s.said} by no more than ${by(m.before!.step)}, or that edge by ${by(m.step)} or more.`];
+      case "corner": return [`Two roundings would meet where ${edge} and ${theEdge(other!)} end, and it is not said how. That is not a corner of a box, nor of a hollow like one: it is such as at the foot of a post on a plate. If the upright edge of such a post is rounded first, all the edges round its foot can be rounded after it.`];
+      default: return [];
+    }
+  }
+  /** How many edges a rounding takes in, and where one ends at an edge that was rounded before it. */
+  function roundings(p: Placed, rounds: Round[]): Rounded[] {
+    return rounds.flatMap(({ step, corners, creases }) => {
+      const [s, by] = [p.part.steps[step] as Rounding, (p.solid.steps[step] as { by: Fraction }).by];
+      const line = (text: string): Rounded => ({ part: p.part.name, step, text, at: s.at });
+      const many = s.said ? [line(`${s.edges.length} edges are rounded by ${say(by, "mm")}${corners ? `, and the ${corners > 1 ? `${corners} rounded corners` : "rounded corner"} between them` : ""}: ${s.said}`)] : [];
+      const stops = s.edges.flatMap((e, k) => {
+        const olds = creases.filter((c) => c.edge === k).map((c) => ({ ...(p.part.steps[c.before.step] as Rounding).edges[c.before.edge]!, by: c.before.by, along: (p.solid.steps[c.before.step] as Extract<Solid["steps"][number], { do: "round" }>).edges[c.before.edge]!.along }));
+        if (!olds.length) return [];
+        // round the corner goes the side that the earlier edge ends at
+        const side = [e.a, e.b].find((x) => axisOf[x.side] === olds[0]!.along)!;
+        const could = e.a.of === e.b.of && olds.every((o) => o.by.compare(by) >= 0 && o.along === olds[0]!.along);
+        return [line(`the rounding of ${theEdge(e)} ends in a crease at ${listed(olds.map(theEdge))}, rounded before it${could ? `. To go on round, round "${side.of}'s ${side.side} edges"` : ""}`)];
+      });
+      return [...many, ...stops];
+    });
   }
 
   /** The second engine makes the same, and has to find as much of it. */
@@ -669,6 +707,7 @@ function sameReason(because: string, found: string): boolean {
 }
 
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+const theEdge = ({ a, b }: Named): string => `the edge where ${sayPlace(a)} meets ${sayPlace(b)}`;
 export const sayChanges = (cs: Change[]): string => cs.map((c) => `with ${c.size}: ${say(c.to.value, c.to.unit)}`).join(", ");
 export const sayOverall = (w: Worked, unit: string): string => sayBox(w.overall, unit);
 export const sayBox = (b: Box, unit: string): string => longs(b).map((l, i) => `${say(l, unit)} ${measures[i]}`).join(", ");

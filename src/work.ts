@@ -5,7 +5,7 @@ import { Fraction } from "./fraction.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
 import { type Axis, axisOf, type Direction, type Place, type Sentence, type Term, toward } from "./sentence.ts";
-import { axes, type Box, greater, lesser, pieces, round, type Solid, solidOf, type Step } from "./solids.ts";
+import { axes, type Box, type Edge, greater, lesser, pieces, round, type Solid, solidOf, type Step } from "./solids.ts";
 import { Solver, Sum } from "./solve.ts";
 import { say } from "./units.ts";
 
@@ -183,11 +183,14 @@ export function workOut(m: Model, off?: { shape: string; which: string; by: Frac
     const of = (name: string) => shapes.find((s) => s.shape.name === name)!;
     const solid = solidOf(part.steps.map((s): Step => {
       if (s.do !== "round") return { do: s.do, form: { kind: s.shape.kind, box: of(s.shape.name).box, ...(s.shape.along ? { along: s.shape.along } : {}) } };
-      const [a, b] = [of(s.a.of).box, of(s.b.of).box];
       const at = (p: Place, box: Box): [Fraction, Fraction] => { const v = box[axisOf[p.side]][endOf(p.side, m.left)]; return [v, v]; };
-      const along = axes.find((x) => x !== axisOf[s.a.side] && x !== axisOf[s.b.side])!;
-      const both: [Fraction, Fraction] = [greater(a[along][0], b[along][0]), lesser(a[along][1], b[along][1])];
-      return { do: "round", along, by: s.by.is === "number" ? s.by.amount.value : known(size((s.by as { name: string }).name)).value, edge: { [axisOf[s.a.side]]: at(s.a, a), [axisOf[s.b.side]]: at(s.b, b), [along]: both } as unknown as Box };
+      const edges = s.edges.map((e): Edge => {
+        const [a, b] = [of(e.a.of).box, of(e.b.of).box];
+        const along = axes.find((x) => x !== axisOf[e.a.side] && x !== axisOf[e.b.side])!;
+        const both: [Fraction, Fraction] = [greater(a[along][0], b[along][0]), lesser(a[along][1], b[along][1])];
+        return { along, box: { [axisOf[e.a.side]]: at(e.a, a), [axisOf[e.b.side]]: at(e.b, b), [along]: both } as unknown as Box, ...(e.round ? { round: e.round.map((x) => axisOf[x]) } : {}) };
+      });
+      return { do: "round", edges, by: s.by.is === "number" ? s.by.amount.value : known(size((s.by as { name: string }).name)).value };
     }));
     return { part, box, solid, shapes, from: [...new Set([part.at, ...(part.plain ? shapes[0]!.from : shapes.flatMap((s) => s.from))])].sort((a, b) => a - b) };
   });

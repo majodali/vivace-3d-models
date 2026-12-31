@@ -1,6 +1,6 @@
 # Status
 
-*2026-12-30.*
+*2026-12-31.*
 
 ## Where things stand
 
@@ -15,7 +15,8 @@
 | 7. Second comparison, on cuts, joints and other people's models | **Done.** The larger model does as well with either. The smaller one found all faults in motion with ours, and one of six with CadQuery. Most finished files of ours do not tell of those faults ([results](../trials/comparison-2/results.md)) |
 | 8. Movement without steps (G22) | **Done, for review.** `at every` leaves no angle out, and takes several hinges together |
 | 9. Prototype, slice 3: the Shelf bracket | **Done, for review.** Parts made in steps, cylinders, rounding, allowances, surface, and a full engine, in the page too |
-| 10. Larger solver, exports, links | Not started |
+| 10. Roundings that meet at a corner (G23) | **Done, for review.** Several edges in one step, all round a side, and on round a corner. One rule is for the maintainer to settle |
+| 11. Larger solver, exports, links | Not started |
 
 The prototype reads boxes, balls and cylinders, parts made from several of them, relations along the three directions, and
 hinges. It has its own exact solver, and its own geometry for what is made of boxes and for whole balls. OpenCascade makes the rest. Manifold gives a second
@@ -50,7 +51,9 @@ opinion on that and on what is turned.
 - The top of a cylinder that lies is the highest line of its side. "Its side" is all the way round, so what is asked of it is asked where it comes nearest.
 - That two axes are level is refused, as it can be so in two directions. The belt drive, which the prototype does not read yet, has such a sentence:
   `its axis is level with the small pulley's axis`.
-- One edge is rounded at a time. Where another rounding, a hole or something round is in the way, it is refused ([model.md, section 9](model.md#9-open-questions)).
+- **A rounding rounds the edges that are named and no others.** One that comes to a corner that was rounded before stops there in a crease, and the report says so and how to
+  go on round. This goes against one of the rules that were agreed, as two of them cannot both hold ([decisions.md, G23](decisions.md)).
+- `top front edges` and `top and left front edges` are refused, as each can be read in two ways.
 - An allowance changes nothing unless it is asked about, `at every allowance`. If nothing asks, that is told with what was not looked at.
 - A part that ends up in several pieces is told of, and is not a fault.
 - If the two engines do not agree, the model is not sound, and both numbers are told.
@@ -74,8 +77,10 @@ opinion on that and on what is turned.
 - A hinge and something round, other than a ball, cannot be in one model. The Desk lamp needs it.
 - About one random part in 200 with something round in it cannot be made, mostly where something round only just touches a flat side. It is told, with
   the step ([findings.md, F21](findings.md)).
-- A rounding as large as the side it is on is refused too, such as 5 mm on a board 5 mm thick.
+- A rounding as large as the side it is on is refused too, such as 5 mm on a board 5 mm thick, or 10 mm all round a box 20 mm high.
+- All the edges of a box but those underneath take a list of eight. Only straight edges of boxes are rounded, and not the rim of a cylinder.
 - A cut that takes nothing away, because it misses the part, is not told of.
+- In the page, the size label at the left can be cut off when a model is much wider than it is deep.
 - At every allowance only distances in a direction are tried, and not whether a pin still goes into its hole.
 - No cones, bevels, hollowing out, threads, or outlines that are pushed along or spun.
 - Several hinges at given angles are asked with `--at`, and not in a sentence. One that drives another cannot be said.
@@ -85,8 +90,6 @@ opinion on that and on what is turned.
 
 ## Next
 
-1. How two roundings meet at a corner, which is the maintainer's to settle ([model.md, section 9](model.md#9-open-questions)). *Recommended:* blended, as a ball that
-   rolls along them would leave it, and only for edges that are named in one step, `round the lid's top edges: 5 mm`. That is what CAD
-   programs do, and what is asked for most.
+1. Whether an edge that is named alone, and comes to a rounded corner, stops there or is refused ([decisions.md, G23](decisions.md)). *Recommended:* it stops, and is told of, as built.
 2. Slice 4. *Recommended:* the Desk lamp, with its chain of joints, round things that turn, and a pose that is solved. Another way on is to write the Shelf bracket
    to a STEP file, which is what CAM takes, and is small now that the engine is there.

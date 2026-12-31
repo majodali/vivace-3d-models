@@ -162,6 +162,9 @@ Beneath a part, along with its relations and `made of:`
 | `keep within NAME: a cylinder` | Only what is also in this |
 | `cut NAME: a cylinder` | What there was, without this |
 | `round the edge where A's top meets B's front: 4 mm` | One straight edge between two flat sides, of the shapes of this part. If it goes in, it is filled up to an arc, and if it sticks out, it is taken off to one. An edge of one box can also be written `round the lid's top front edge: 4 mm` |
+| `round the lid's top front, top left and left front edges: 4 mm` | Several edges of one box, together |
+| `round the lid's top edges: 4 mm` | The four round one side. So with `the lid's top and bottom edges`, eight, and `the lid's top and front edges`, seven |
+| `round the lid's edges: 4 mm` | All twelve |
 
 Steps are taken **in the order written**. A rounding before a cut and one after it are not the same.
 
@@ -174,9 +177,13 @@ Steps are taken **in the order written**. A rounding before a cut and one after 
   other direction, by the same words, **its axis**, and **its side**, which is all the way round. So of a cylinder that lies, `its top` is the highest line of its side.
 - **`allowance: 0 to +0.2 mm across`** beneath a shape says how much more or less than written it may come out. Of the axis nothing is
   allowed, only of the size. Everything is worked out at the sizes as written, and only what is asked `at every allowance` is tried with them.
-- **What is not read:** a rounding of an edge that goes on past what was named, round a corner that is rounded already or straight on; one that comes to a hole
-  or another shape; and one that ends at something round. How each would end is not settled ([model.md, section 9](model.md#9-open-questions)). The last two can be had by rounding before
-  the cut. Also not read: hollowing out, bevels, holes with a thread, and a hinge in a model with something round in it, other than a ball.
+- **Where rounded edges meet** (G23). Two at a corner run into each other, in one step or two, and by different radii if in two. Three make an eighth of a ball, and
+  have to be named in one step. A rounding rounds the edges that are named and no others, so one that comes to an edge that was rounded before stops there in a crease, and the report says so.
+  `the lid's top edges` go on round such a corner instead, if it is rounded by at least as much. So for a box with large round corners and a soft top: first
+  `round the lid's left front, left back, right front and right back edges: 10 mm`, then `round the lid's top edges: 4 mm`. The report says how many edges each line rounded.
+- **What is not read:** a rounding of an edge that goes on past what was named; one that comes to a hole
+  or another shape; one that ends at something round; the third edge at a corner in a step of its own; and two that meet at a corner that is not one of a box, such as the foot of a post on a plate,
+  unless the post's upright edge is rounded first. How each would end is not settled ([model.md, section 9](model.md#9-open-questions)). A hole or a cut can come after the rounding. Also not read: hollowing out, bevels, holes with a thread, and a hinge in a model with something round in it, other than a ball.
 - A part that ends up in several pieces is told of, and is not a fault.
 
 Relations say where everything is with every hinge at 0°. A part is fixed or hinged once. One

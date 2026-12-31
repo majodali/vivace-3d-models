@@ -5,14 +5,30 @@ import { test } from "node:test";
 import { manifold } from "../src/engines/manifold.ts";
 import { opencascade } from "../src/engines/opencascade.ts";
 import { Fraction } from "../src/fraction.ts";
-import { axes, type Box, type Form, pieces, round as around, solidOf, type Step, surface, volume } from "../src/solids.ts";
+import { axes, type Box, type Edge, type Form, pieces, round as around, solidOf, type Step, surface, volume } from "../src/solids.ts";
 
 const [full, second] = [await opencascade(), await manifold(256)];
 const box = (text: string): Box => Object.fromEntries(text.split(" ").map((e, i) => [axes[i]!, (e.includes("..") ? e.split("..") : [e, e]).map((x) => Fraction.of(Number(x)))])) as unknown as Box;
-/** "cut cylinder z 0..5 0..5 -10..90", "round x 0..60 45 5 by 4" */
+/** The four edges round a side of a box: "round top of 0..40 0..30 0..20 by 5". And "all" for the twelve. */
+function edgesOf(which: string, of: string): Edge[] {
+  const b = box(of);
+  return axes.flatMap((along) => {
+    const [u, v] = axes.filter((x) => x !== along) as ["x", "y"];
+    return ([0, 1] as const).flatMap((i) => ([0, 1] as const).flatMap((k): Edge[] => {
+      const names = [[u, i], [v, k]].map(([x, end]) => ({ x: ["left", "right"], y: ["front", "back"], z: ["bottom", "top"] })[x as "x"][end as 0]);
+      const round = which === "all" ? [u, v] : [u, v].filter((_, n) => which === names[n]);
+      return which === "all" || which === names.join("-") || round.length ? [{ along, box: { ...b, [u]: [b[u][i], b[u][i]], [v]: [b[v][k], b[v][k]] }, ...(round.length ? { round } : {}) }] : [];
+    }));
+  });
+}
+/** "cut cylinder z 0..5 0..5 -10..90", "round x 0..60 45 5 by 4", and of several edges "round front-top left-top of 0..40 0..30 0..20 by 4" */
 const step = (line: string): Step => {
   const [does, what, ...rest] = line.split(" ") as [Step["do"], string, ...string[]];
-  if (does === "round") return { do: does, along: what as "x", edge: box(rest.slice(0, 3).join(" ")), by: Fraction.of(Number(rest[4])) };
+  if (does === "round") {
+    const by = Fraction.of(Number(rest.at(-1)));
+    const [names, of] = line.slice(6).split(" by ")[0]!.split(" of ") as [string, string?];
+    return { do: does, by, edges: of ? names.split(" ").flatMap((n) => edgesOf(n, of)) : [{ along: what as "x", box: box(rest.slice(0, 3).join(" ")) }] };
+  }
   const along = what === "cylinder" ? { along: rest.shift() as "x" } : {};
   return { do: does, form: { kind: what as Form["kind"], box: box(rest.join(" ")), ...along } };
 };
@@ -44,9 +60,69 @@ test("roundings by hand", () => {
   near(made(...ell, "cut box 45..55 30..60 -1..61", "round x 0..100 40 20 by 6"), 186000 + corner * 36 * 90, "an inner edge that a slot goes through");
 });
 
+test("roundings that meet, by hand", () => {
+  const of = "0..40 0..30 0..20";
+  const block = `start box ${of}`;
+  const uprights = (by: number, of_ = of) => `round left-front left-back right-front right-back of ${of_} by ${by}`;
+  const made = (...lines: string[]) => { const m = same(lines); assert.ok(typeof m !== "string", `${lines.join("; ")}: ${m}`); return m.volume; };
+  /** What each edge would take by itself, along all of it. */
+  const alone = (r: number, long: number) => corner * r ** 2 * long;
+  const two = (r: number) => (5 / 3 - Math.PI / 2) * r ** 3; // what two that meet over a sharp edge both take
+  const three = (r: number) => (2 - (7 * Math.PI) / 12) * r ** 3; // and three, down to what an eighth of a ball leaves
+  /** A quarter of a ring, round a corner rounded by so much, and how far in the middle of what goes is. */
+  const inward = (10 - 3 * Math.PI) / (12 - 3 * Math.PI);
+  const within = (corner_: number, r: number) => (Math.PI / 2) * (corner_ - inward * r) * corner * r ** 2;
+  const outside = (corner_: number, r: number) => (Math.PI / 2) * (corner_ + inward * r) * corner * r ** 2;
+
+  const front = 24000 - alone(8, 70) + two(8);
+  near(made(block, `round front-top left-top of ${of} by 8`), front, "two at a corner");
+  near(made(block, `round front-top of ${of} by 8`, `round left-top of ${of} by 8`), front, "the same in two steps");
+  near(made(block, `round left-top of ${of} by 8`, `round front-top of ${of} by 8`), front, "and in the other order");
+  // four sides of a small square, cut across: how much of a depth u the one arc is in by, times how much the other is
+  const both = (a: number, b: number, n = 200000) => { let sum = 0; for (let i = 0; i < n; i++) { const u = (Math.min(a, b) * (i + 0.5)) / n; sum += (a - Math.sqrt(a * a - (a - u) ** 2)) * (b - Math.sqrt(b * b - (b - u) ** 2)); } return (sum * Math.min(a, b)) / n; };
+  near(both(8, 8), two(8), "the sum in small steps", 1e-5);
+  near(made(block, `round front-top of ${of} by 8`, `round left-top of ${of} by 4`), 24000 - alone(8, 40) - alone(4, 30) + both(8, 4), "one by less than the other");
+  near(made(block, `round top of ${of} by 5`), 24000 - alone(5, 140) + 4 * two(5), "all round the top");
+  near(made(block, `round front-top left-top left-front of ${of} by 8`), 24000 - alone(8, 90) + three(8), "three at a corner");
+  near(made(block, `round all of ${of} by 5`), 24000 - alone(5, 360) + 8 * three(5), "all twelve");
+
+  const rounded = 24000 - alone(10, 80);
+  near(made(block, uprights(10), `round top of ${of} by 6`), rounded - alone(6, 60) - 4 * within(10, 6), "the top, round corners that were rounded before");
+  near(made(block, uprights(10), `round top bottom of ${of} by 6`), rounded - 2 * alone(6, 60) - 8 * within(10, 6), "and the bottom");
+  near(made(block, uprights(5), `round top of ${of} by 5`), 24000 - alone(5, 80) - alone(5, 100) - 4 * within(5, 5), "by as much as the corners");
+  near(made(block, `round left-front of ${of} by 10`, `round top of ${of} by 6`), 24000 - alone(10, 20) - alone(6, 120) + 3 * two(6) - within(10, 6), "one of them rounded before");
+  near(made(block, uprights(10), `round front-top of ${of} by 6`), rounded - alone(6, 40) + 2 * both(10, 6), "one edge alone does not go round");
+
+  const plate = "start box -30..70 -30..60 -10..0";
+  near(made(plate, `add box ${of}`, uprights(6), `round bottom of ${of} by 4`), 90000 + 24000 - alone(6, 80) + alone(4, 92) + 4 * outside(6, 4), "round the foot of a post");
+  const hollow = "0..40 0..30 -5..0";
+  near(made(plate, `cut box ${hollow}`, uprights(6, hollow), `round top of ${hollow} by 1`, `round bottom of ${hollow} by 3`), 84000 + alone(6, 20) - alone(1, 92) - 4 * outside(6, 1) + alone(3, 92) + 4 * within(6, 3), "the rim and the floor of a hollow");
+  near(made(plate, `cut box ${hollow}`, uprights(6, hollow), `round top bottom of ${hollow} by 2`), 84000 + alone(6, 20) - 4 * outside(6, 2) + 4 * within(6, 2), "both at once");
+  near(made(plate, `cut box ${hollow}`, `round bottom left-front left-back right-front right-back of ${hollow} by 4`), 84000 + alone(4, 160) - 4 * three(4), "the inner corners of a hollow");
+  // the top goes round uprights that another rounding went round before it
+  near(made(plate, `add box ${of}`, uprights(8), `round bottom of ${of} by 2`, `round top of ${of} by 7`), 114000 - alone(8, 80) + alone(2, 76) + 4 * outside(8, 2) - alone(7, 76) - 4 * within(8, 7), "the foot, and then the top");
+});
+
+test("how some roundings would meet is not said, so they are refused", () => {
+  const of = "0..40 0..30 0..20";
+  const block = `start box ${of}`;
+  const plate = "start box -30..70 -30..60 -10..0";
+  const refused: [string, ...string[]][] = [
+    ["third", block, `round front-top left-top of ${of} by 5`, `round left-front of ${of} by 5`],
+    ["third", block, `round left-front of ${of} by 5`, `round front-top left-top of ${of} by 5`],
+    ["third", block, `round left-front of ${of} by 5`, `round front-top of ${of} by 5`, `round left-top of ${of} by 5`],
+    ["tight", block, `round left-front of ${of} by 5`, `round top of ${of} by 6`],
+    ["again", block, `round left-front of ${of} by 5`, `round all of ${of} by 5`],
+    ["corner", plate, `add box ${of}`, `round bottom of ${of} by 4`],
+    ["corner", plate, "cut box 0..40 0..30 -5..0", "round top of 0..40 0..30 -5..0 by 2"],
+    ["corner", plate, `add box ${of}`, `round left-front left-bottom of ${of} by 4`],
+    ["round", block, `round all of ${of} by 10`],
+  ];
+  for (const [why, ...lines] of refused) assert.equal(same(lines), why, lines.join("; "));
+});
+
 test("a rounding that would need more said is refused", () => {
   const block = "start box 0..100 0..60 0..20";
-  assert.equal(same([block, "round x 0..100 0 20 by 5", "round z 0 0 0..20 by 5"]), "runs", "it would round what goes on from it too");
   assert.equal(same([block, "add box 0..100 0..60 20..30", "round z 0 0 0..20 by 5"]), "runs", "the edge is longer than what was named");
   assert.equal(same([block, "cut cylinder z 40..50 1..11 -10..90", "round x 0..100 0 20 by 5"]), "reach", "a hole is in the way");
   // it came out larger than before it was rounded, with nothing said

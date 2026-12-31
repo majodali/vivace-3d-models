@@ -210,3 +210,25 @@ go into such a page with their engine.
 An engine says how far apart two solids are, and 0 when they touch, along an edge or at a point too. It does not say whether a face lies against a face, which is
 what `touches` and `no parts float` need. Moving one of them a thousandth of a millimetre each way and asking what they then share does. A peg in its hole
 and a roller on a plank link, and a box edge to edge with another does not, as with boxes alone.
+
+## F23. Roundings that meet at a corner
+
+Tried on a box of 40 x 30 x 20 mm by two ways: OpenCascade rounding all the edges at once, and what is outside each arc taken away by itself.
+
+| | At once | Each by itself |
+|---|---|---|
+| Two edges at a corner, 8 mm | 23,087.669 mm3 | the same |
+| Two, by 8 mm and 4 mm | 23,363.83 mm3 | the same |
+| All round the top, 5 mm | 23,296.829 mm3 | the same |
+| Three at a corner, 8 mm | 22,849.604 mm3 | 22,881.445 mm3 |
+
+So the question that was open, a crease or a blend, is one for three edges only. With two there is a crease either way. With three of one radius,
+rounding at once leaves an eighth of a ball, to all the digits of the sum by hand.
+
+Asked for the top front edge and then for the top left one, OpenCascade gives 22,849.604: it goes on along the first arc and rounds the upright edge as well, and does not say so.
+So the prototype asks it for all the edges of a step at once only where no earlier rounding is in the way, and otherwise takes away what is outside each arc by itself.
+What it gives back is held against the volume that it should have.
+
+Manifold makes the same from quarter prisms, rings and balls. On some 290 random boxes, hollows and posts with one to four
+roundings each, the two engines agreed on every one that was made. The trials found two faults in our own rules, a rim and a floor in one step, and a foot that already went round the corners. Both
+were refusals of what can be made, and both are mended.

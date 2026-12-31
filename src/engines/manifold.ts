@@ -3,6 +3,7 @@
 // makes, and shares no code with either.
 
 import start, { type Manifold, type Mat4 } from "manifold-3d";
+import { type Meeting, meetings, without } from "../rounding.ts";
 import { axes, type Box, type Form, type Solid, type Step } from "../solids.ts";
 import type { At, Second } from "./engine.ts";
 
@@ -35,48 +36,84 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
     middle[i] = at[i]!;
     return cylinder(i, middle, long[(i + 1) % 3]! / 2, long[i]!);
   }
-  /** Seen along the edge there are four corners. Where one is material, what is outside the arc goes. Where three are, the fourth is filled up
-   *  to it. Where two or four are, or none, there is no edge, as where a slot goes through it. */
-  function rounded(m: Manifold, { along, edge, by }: Extract<Step, { do: "round" }>): Manifold | undefined {
-    const [at, long] = numbers(edge);
-    const i = axes.indexOf(along);
-    const [u, v] = [(i + 1) % 3, (i + 2) % 3];
+  /** Each edge is looked at with none of the earlier roundings that it meets, and then what is outside its arc goes from what there is. Seen along
+   *  the edge there are four corners. Where one is material, what is outside the arc goes. Where three are, the fourth is filled up to it. Where two
+   *  or four are, or none, there is no edge, as where a slot goes through it. */
+  function rounded(m: Manifold, steps: Step[], now: number): Manifold | undefined {
+    const { edges, by } = steps[now] as Extract<Step, { do: "round" }>;
     const r = by.toNumber();
-    /** From the edge so far into one of the four corners, from one place along it to another. */
-    const beside = (su: number, sv: number, far: number, [a, b] = [at[i]!, at[i]! + long[i]!]): Manifold => {
-      const [from, size] = [[...at], [...long]] as [typeof at, typeof long];
-      [from[i], size[i]] = [a, b - a];
-      size[u] = size[v] = far;
-      if (su < 0) from[u]! -= far;
-      if (sv < 0) from[v]! -= far;
-      return M.cube(size).translate(from);
-    };
+    const all = meetings(steps, now);
+    const but = (which: Meeting[]): Manifold | undefined => (which.some((x) => x.before.length) ? made1(without(steps, now, which)) : m);
+    const [sharp, base] = [but(all), but(all.filter((x) => !x.round && x.now.length === 1))];
+    if (!sharp || !base) return undefined;
     const four = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
-    const near = m.intersect(M.union(four.map(([su, sv]) => beside(su, sv, r / 1000)))); // so that all of it is asked for once
-    const tips = four.map(([su, sv]) => near.intersect(beside(su, sv, r / 1000)).decompose().map((x) => x.boundingBox()).map((x) => [x.min[i]!, x.max[i]!] as const));
-    const stops = [...new Set([at[i]!, at[i]! + long[i]!, ...tips.flat(2)])].sort((a, b) => a - b);
     let [some, out] = [false, m];
-    for (const [k, to] of stops.slice(1).entries()) {
-      const from = stops[k]!;
-      if (to - from < long[i]! * 1e-9) continue;
-      const full = four.filter((_, q) => tips[q]!.some(([a, b]) => a < (from + to) / 2 && b > (from + to) / 2));
-      const corner = full.length === 1 ? full[0]! : full.length === 3 ? four.find((q) => !full.includes(q))! : undefined;
-      if (!corner) continue;
-      const middle = [...at];
-      [middle[i], middle[u], middle[v]] = [from, at[u]! + corner[0] * r, at[v]! + corner[1] * r];
-      const past = beside(corner[0], corner[1], r, [from, to]).subtract(cylinder(i, middle, r, to - from));
-      [some, out] = [true, full.length === 1 ? out.subtract(past) : out.add(past)];
+    for (const { along, box: edge } of edges) {
+      const [at, long] = numbers(edge);
+      const i = axes.indexOf(along);
+      const [u, v] = [(i + 1) % 3, (i + 2) % 3];
+      /** From the edge so far into one of the four corners, from one place along it to another. */
+      const beside = (su: number, sv: number, far: number, [a, b] = [at[i]!, at[i]! + long[i]!]): Manifold => {
+        const [from, size] = [[...at], [...long]] as [typeof at, typeof long];
+        [from[i], size[i]] = [a, b - a];
+        size[u] = size[v] = far;
+        if (su < 0) from[u]! -= far;
+        if (sv < 0) from[v]! -= far;
+        return M.cube(size).translate(from);
+      };
+      const near = base.intersect(M.union(four.map(([su, sv]) => beside(su, sv, r / 1000)))); // so that all of it is asked for once
+      const tips = four.map(([su, sv]) => near.intersect(beside(su, sv, r / 1000)).decompose().map((x) => x.boundingBox()).map((x) => [x.min[i]!, x.max[i]!] as const));
+      const stops = [...new Set([at[i]!, at[i]! + long[i]!, ...tips.flat(2)])].sort((a, b) => a - b);
+      let any = false;
+      for (const [k, to] of stops.slice(1).entries()) {
+        const from = stops[k]!;
+        if (to - from < long[i]! * 1e-9) continue;
+        const full = four.filter((_, q) => tips[q]!.some(([a, b]) => a < (from + to) / 2 && b > (from + to) / 2));
+        const corner = full.length === 1 ? full[0]! : full.length === 3 ? four.find((q) => !full.includes(q))! : undefined;
+        if (!corner) continue;
+        const middle = [...at];
+        [middle[i], middle[u], middle[v]] = [from, at[u]! + corner[0] * r, at[v]! + corner[1] * r];
+        const past = beside(corner[0], corner[1], r, [from, to]).subtract(cylinder(i, middle, r, to - from));
+        [any, out] = [true, full.length === 1 ? out.subtract(past) : out.add(past)];
+      }
+      if (!any) return undefined;
+      some = true;
+    }
+    for (const x of all) {
+      if (x.now.length < 2) continue;
+      const at = x.at.map((f) => f.toNumber()) as [number, number, number];
+      const cube = (far: number, into: number[]) => M.cube([far, far, far]).translate(at.map((a, i) => (into[i]! > 0 ? a : a - far)) as [number, number, number]);
+      const full = [...Array(8).keys()].filter((k) => { const c = cube(r / 1000, [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]); return sharp.intersect(c).volume() > c.volume() / 2; }).length;
+      let past: Manifold | undefined;
+      if (x.now.length === 3) past = cube(r, x.into).subtract(M.sphere(r, round).translate(at.map((a, i) => a + r * x.into[i]!) as typeof at));
+      else if (x.round) past = ring(axes.indexOf(x.round), at, x.into, x.before[0]!.by.toNumber(), r, full === 1 || full === 7);
+      if (past) out = full < 4 ? out.subtract(past) : out.add(past);
     }
     return some ? out : undefined;
+  }
+  /** What is between an arc that goes round a corner and the two sides that it goes along: spun round the middle of that corner, and a quarter of it. */
+  function ring(w: number, at: [number, number, number], into: number[], corner: number, r: number, within: boolean): Manifold {
+    const way = within ? -1 : 1; // from the corner's own arc, where the middle of the other arc is
+    const arc = Array.from({ length: fine / 4 + 1 }, (_, k) => (k * 2 * Math.PI) / fine).map((a): [number, number] => [corner + way * r * (1 - Math.cos(a)), r * (1 - Math.sin(a))]);
+    const profile = [[corner, 0], ...arc.map(([x, y]) => [x, y])] as [number, number][]; // first out from the side, and up
+    let spun = M.revolve([way > 0 ? profile.reverse() : profile], fine);
+    if (spun.volume() < 0 || spun.isEmpty()) spun = M.revolve([[...profile].reverse()], fine);
+    // up is the direction that the side faces along
+    if (into[w]! < 0) spun = spun.mirror([0, 0, 1]);
+    const lying = w === 2 ? spun : w === 0 ? spun.rotate([0, 90, 0]) : spun.rotate([-90, 0, 0]);
+    const middle = at.map((a, i) => (i === w ? a : a + corner * into[i]!)) as typeof at;
+    const far = corner + r;
+    const quarter = M.cube([0, 1, 2].map((i) => (i === w ? 2 * r : far)) as typeof at).translate(middle.map((a, i) => (i === w ? a - r : into[i]! > 0 ? a - far : a)) as typeof at);
+    return lying.translate(middle).intersect(quarter);
   }
   const made = new WeakMap<Solid, Manifold | "not">();
   function made1(s: Solid): Manifold | undefined {
     let m = made.get(s);
     if (!m) {
-      m = s.steps.reduce<Manifold | undefined>((m, step) => {
+      m = s.steps.reduce<Manifold | undefined>((m, step, i) => {
         if (step.do === "start") return whole(step.form);
         if (!m) return undefined;
-        if (step.do === "round") return rounded(m, step);
+        if (step.do === "round") return rounded(m, s.steps, i);
         const tool = whole(step.form);
         return step.do === "add" ? m.add(tool) : step.do === "cut" ? m.subtract(tool) : m.intersect(tool);
       }, undefined) ?? "not";
@@ -120,14 +157,26 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
       const all = m.boundingBox();
       const size = [0, 1, 2].map((i) => all.max[i]! - all.min[i]!);
       const error = { volume: 1e-9 * size.reduce((a, b) => a * b, 1), surface: 1e-9 * size[0]! * size[1]! };
-      for (const step of s.steps) {
-        const [i, r, n] = step.do === "round" ? [axes.indexOf(step.along), step.by.toNumber(), fine]
-          : step.form.kind === "cylinder" ? [axes.indexOf(step.form.along!), numbers(step.form.box)[1][(axes.indexOf(step.form.along!) + 1) % 3]! / 2, fine]
-          : step.form.kind === "ball" ? [0, numbers(step.form.box)[1][0] / 2, round] : [0, 0, round];
+      const off = (r: number, n: number, long: number) => {
         const slices = r * r * (Math.PI - (n / 2) * Math.sin((2 * Math.PI) / n));
-        const ball = step.do !== "round" && step.form.kind === "ball"; // its faces are not all of one size
-        error.volume += slices * (ball ? 10 * r : size[i]!);
-        error.surface += slices * 2 + 5 * 2 * r * (Math.PI - n * Math.sin(Math.PI / n)) * (ball ? 15 * r : size[i]!);
+        error.volume += slices * long;
+        error.surface += slices * 2 + 5 * 2 * r * (Math.PI - n * Math.sin(Math.PI / n)) * long;
+      };
+      for (const [k, step] of s.steps.entries()) {
+        if (step.do === "round") {
+          const r = step.by.toNumber();
+          for (const e of step.edges) off(r, fine, size[axes.indexOf(e.along)]!);
+          for (const x of meetings(s.steps, k)) {
+            const corner = x.round && x.before[0]!.by.toNumber();
+            if (corner) (off(r, fine, 2 * (corner + r)), off(corner + r, fine, r));
+            else if (x.now.length > 2) off(r, round, 2 * r); // an eighth of a ball
+          }
+        } else if (step.form.kind !== "box") {
+          const i = axes.indexOf(step.form.along ?? "x");
+          const across = numbers(step.form.box)[1][(i + 1) % 3]!;
+          if (step.form.kind === "ball") off(across / 2, round, 7.5 * across); // its faces are not all of one size
+          else off(across / 2, fine, size[i]!);
+        }
       }
       return { volume: m.volume(), surface: m.surfaceArea(), error };
     },

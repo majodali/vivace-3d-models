@@ -282,16 +282,20 @@ function showParts(): void {
   $("part").hidden = !p;
   if (!p) return;
   const long = p.part.plain ? sayShape(p.shapes[0]!.shape, p.box) : sayBox(p.box, "mm");
-  const step = (s: (typeof p.part.steps)[number]): string => {
-    if (s.do === "round") return `The edge where ${sayPlace(s.a)} meets ${sayPlace(s.b)} is rounded: ${sayTerm(s.by)}`;
+  const step = (s: (typeof p.part.steps)[number], i: number): string[] => {
+    if (s.do === "round") { // of several edges it is told how many there were, once it is made
+      const told = (report!.rounded ?? []).filter((x) => x.part === p.part.name && x.step === i).map((x) => `${x.text[0]!.toUpperCase()}${x.text.slice(1)}`);
+      if (s.said) return told.length ? told : [`${s.said[0]!.toUpperCase()}${s.said.slice(1)} are rounded: ${sayTerm(s.by)}`];
+      return [`The edge where ${sayPlace(s.edges[0]!.a)} meets ${sayPlace(s.edges[0]!.b)} is rounded: ${sayTerm(s.by)}`, ...told];
+    }
     const { shape, box } = p.shapes.find((x) => x.shape === s.shape)!;
-    return `${{ start: `It starts with ${shape.name}`, add: `${shape.name} is added`, keep: `It is kept within ${shape.name}`, cut: `${shape.name} is cut from it` }[s.do]}: ${sayShape(shape, box)}`;
+    return [`${{ start: `It starts with ${shape.name}`, add: `${shape.name} is added`, keep: `It is kept within ${shape.name}`, cut: `${shape.name} is cut from it` }[s.do]}: ${sayShape(shape, box)}`];
   };
   const first = endOf("left", report!.model!.left) === 0 ? "left" : "right";
   const from = [`${say(p.box.x[0], "mm")} from the ${first}`, `${say(p.box.y[0], "mm")} from the front`, `${say(p.box.z[0], "mm")} up`].join(", ");
   $("part").replaceChildren(
     el("p", {}, `${p.part.name}: ${long}`), el("p", { className: "soft" }, from),
-    ...p.part.steps.slice(p.part.plain ? 1 : 0).map((s) => el("p", { className: "soft" }, step(s))),
+    ...p.part.steps.flatMap((s, i) => (p.part.plain && !i ? [] : step(s, i))).map((text) => el("p", { className: "soft" }, text)),
     ...(report!.inPieces ?? []).filter((x) => x.part === p.part.name).map((x) => el("p", {}, `It is in ${x.pieces} separate pieces.`)),
     ...(p.part.madeOf ? [el("p", { className: "soft" }, p.part.madeOf.name)] : []), el("p", { className: "soft" }, "settled by ", ...where(p.from)));
 }
