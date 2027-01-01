@@ -12,6 +12,7 @@ the same word for something else (G13). Shapes, relations and places are defined
 | **relation** | A sentence that settles where things are or how big they are | Vivace's data model: how two kinds of thing are connected |
 | **element** | A point, line, surface, volume or part in space | vivace-visualization: something visible, such as a mark or a text |
 | **open** | Not settled by what is said. A fault to be reported | vivace-logic, L10: declared to be not wholly known, which is allowed |
+| **outline** | Lines that go round something flat, from which a solid is pushed or spun | vivace-visualization: the line round a mark, which can be heavy or thin. Vivace's reader, and the code here: text that is ordered by how far it is indented |
 | **model** | A space and the elements in it | vivace-transformations: a set of facts that conforms to a metamodel. A model here would be one of those, if this language is given a metamodel |
 | **transformation** | Makes a model from a model, and accounts for all of it | vivace-visualization: from one visualization to another. The same idea |
 | **viewpoint** | (1) Whose left and right are meant. (2) An element: where a picture is seen from | vivace-visualization has "view state", which is something a viewer can change |
@@ -29,6 +30,9 @@ another one. The second may become `camera`.
 | **zone** | A volume that takes up none: to be kept clear, measured, or placed against |
 | **place** | A named point, line or surface of an element, such as its top |
 | **space** | Where a model's elements are. It has its own directions |
+| **side** | What bounds a solid, and is named: a box's top, or a line of an outline once it is pushed or spun |
+| **pushed, spun, carried** | How a solid comes from an outline: straight one way, round an axis, along a line. CAD programs say extruded, revolved and swept |
+| **round, bevel, blend** | What takes the place of an edge: an arc, a straight line, or a parabola. CAD programs say fillet and chamfer, and mean several things by blend |
 | **size** | A named length, angle or count, given or worked out |
 | **version** | A model with some of its sizes changed |
 | **check** | A sentence that is tested |

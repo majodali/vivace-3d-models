@@ -2,14 +2,17 @@
 // what is made of them by adding, cutting and keeping within, and whole balls. What touches
 // what, what overlaps, and how far apart things are. Anything turned or curved is for an engine.
 
+import type { Piece } from "./drawn.ts";
 import { Fraction } from "./fraction.ts";
 import type { Axis, Kind } from "./sentence.ts";
 
 export const axes: Axis[] = ["x", "y", "z"];
 /** From and to, along x, y and z. */
 export type Box = Record<Axis, [Fraction, Fraction]>;
-/** A whole shape, with nothing done to it. A ball is held as the box round it. So is a cylinder, with which way its axis runs. */
-export interface Form { kind: Kind; box: Box; along?: Axis }
+/** A whole shape, with nothing done to it. A ball is held as the box round it. So is a cylinder, with which way its axis runs. What is made from an
+ *  outline has that as well. If it is pushed, its points are where they are in the other two directions, in the order of x, y and z. If it is spun, they are
+ *  how far from the axis, and where along it. If that starts and ends on the axis, the axis closes it. */
+export interface Form { kind: Kind; box: Box; along?: Axis; outline?: Piece[] }
 /** A straight edge along a direction, held as a box with no width in the other two. `round`: it was named with all the others round a
  *  side, or round two, and these are the directions that those sides face along. */
 export interface Edge { along: Axis; box: Box; round?: Axis[] }

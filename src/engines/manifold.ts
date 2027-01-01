@@ -3,6 +3,7 @@
 // makes, and shares no code with either.
 
 import start, { type Manifold, type Mat4 } from "manifold-3d";
+import { at as spotOn, type Piece, seen, turnsLeft } from "../drawn.ts";
 import { type Meeting, meetings, without } from "../rounding.ts";
 import { axes, type Box, type Form, type Solid, type Step } from "../solids.ts";
 import type { At, Second } from "./engine.ts";
@@ -21,16 +22,41 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
     const [at, long] = numbers(b);
     return M.cube(long).translate(at);
   };
-  /** Along x, y or z, from the middle of its first end. */
-  function cylinder(along: number, at: number[], r: number, long: number): Manifold {
-    const up = M.cylinder(long, r, r, fine);
-    const lying = along === 2 ? up : along === 0 ? up.rotate([0, 90, 0]) : up.rotate([-90, 0, 0]);
-    return lying.translate(at as [number, number, number]);
+  /** What is made of one that is not needed after that. */
+  function after(m: Manifold, next: (m: Manifold) => Manifold): Manifold {
+    const made = next(m);
+    if (made !== m) m.delete();
+    return made;
   }
-  function whole({ kind, box: b, along }: Form): Manifold {
+  /** What stands at 0 is laid down along x, y or z, and put in its place. */
+  const laid = (up: Manifold, along: number, at: number[]): Manifold =>
+    after(after(up, (m) => (along === 2 ? m : m.rotate(along ? [-90, 0, 0] : [0, 90, 0]))), (m) => m.translate(at as [number, number, number]));
+  /** Along x, y or z, from the middle of its first end. */
+  const cylinder = (along: number, at: number[], r: number, long: number): Manifold => laid(M.cylinder(long, r, r, fine), along, at);
+  /** Its points, with flat sides for its arcs, anticlockwise. Those of something spun are cut both ways, so there are fewer. */
+  function corners(outline: Piece[], spun: boolean): [number, number][] {
+    const all = outline.map(seen).flatMap((p) => { const n = p.arc ? sidesOf(p.arc.turn, spun) : 1; return Array.from({ length: n }, (_, i) => spotOn(p, i / n)); });
+    const last = seen(outline.at(-1)!).to;
+    if (Math.hypot(last[0] - all[0]![0], last[1] - all[0]![1]) > 0) all.push(last); // it ends on the axis, and not where it starts
+    return turnsLeft(outline) ? all : all.reverse();
+  }
+  const sidesOf = (turn: number, spun: boolean): number => Math.max(1, Math.ceil(((spun ? fine / 4 : fine) * Math.abs(turn)) / (2 * Math.PI)));
+  function whole({ kind, box: b, along, outline }: Form): Manifold {
     const [at, long] = numbers(b);
     if (kind === "box") return box(b);
     const middle = at.map((x, i) => x + long[i]! / 2) as typeof at;
+    if (outline) {
+      const k = axes.indexOf(along!);
+      const flat = corners(outline, kind === "spun");
+      // drawn on x and y, and then put with those along the two directions that they are for
+      if (kind === "pushed") {
+        const to = [[0, 1, 0], [0, 0, 1], [1, 0, 0]] as const;
+        const from = [0, 1, 2].map((i) => (i === k ? at[k]! : 0)) as typeof at;
+        const up = M.extrude([k === 1 ? flat.map(([x, z]): [number, number] => [x, -z]).reverse() : flat], long[k]!);
+        return k ? laid(up, k, from) : after(after(up, (m) => m.transform([...to[0]!, 0, ...to[1]!, 0, ...to[2]!, 0, 0, 0, 0, 1] as Mat4)), (m) => m.translate(from));
+      }
+      return laid(M.revolve([flat], fine / 2), k, middle.map((x, i) => (i === k ? 0 : x)));
+    }
     if (kind === "ball") return M.sphere(long[0] / 2, round).translate(middle);
     const i = axes.indexOf(along!);
     middle[i] = at[i]!;
@@ -106,7 +132,10 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
     const quarter = M.cube([0, 1, 2].map((i) => (i === w ? 2 * r : far)) as typeof at).translate(middle.map((a, i) => (i === w ? a - r : into[i]! > 0 ? a - far : a)) as typeof at);
     return lying.translate(middle).intersect(quarter);
   }
-  const made = new WeakMap<Solid, Manifold | "not">();
+  /** The last ones that were made, up to so many faces: its memory is not cleared by itself. */
+  const made = new Map<Solid, Manifold | "not">();
+  const most = 2_000_000;
+  const faces = (m: Manifold | "not"): number => (m === "not" ? 0 : m.numTri());
   function made1(s: Solid): Manifold | undefined {
     let m = made.get(s);
     if (!m) {
@@ -115,9 +144,18 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
         if (!m) return undefined;
         if (step.do === "round") return rounded(m, s.steps, i);
         const tool = whole(step.form);
-        return step.do === "add" ? m.add(tool) : step.do === "cut" ? m.subtract(tool) : m.intersect(tool);
+        const next = step.do === "add" ? m.add(tool) : step.do === "cut" ? m.subtract(tool) : m.intersect(tool);
+        for (const x of [m, tool]) x.delete();
+        return next;
       }, undefined) ?? "not";
       made.set(s, m);
+      // never the last two, which are being looked at
+      for (let all = [...made.values()].reduce((n, x) => n + faces(x), 0); all > most && made.size > 2;) {
+        const [old, gone] = made.entries().next().value!;
+        all -= faces(gone);
+        made.delete(old);
+        if (gone !== "not") gone.delete();
+      }
     }
     return m === "not" ? undefined : m;
   }
@@ -170,6 +208,16 @@ export async function manifold(fine = 512, wasm?: Uint8Array): Promise<Second> {
             const corner = x.round && x.before[0]!.by.toNumber();
             if (corner) (off(r, fine, 2 * (corner + r)), off(corner + r, fine, r));
             else if (x.now.length > 2) off(r, round, 2 * r); // an eighth of a ball
+          }
+        } else if (step.form.outline) {
+          const { kind, outline, box } = step.form;
+          const long = numbers(box)[1][axes.indexOf(step.form.along!)]!;
+          const wide = kind === "spun" ? Math.max(...numbers(box)[1]) : 0;
+          // each arc is cut into flat pieces, and if it is spun, so is the round that it goes
+          for (const { arc } of outline.map(seen)) if (arc) off(arc.r, (sidesOf(arc.turn, kind === "spun") * 2 * Math.PI) / Math.abs(arc.turn), kind === "spun" ? Math.PI * wide : long);
+          if (kind === "spun") {
+            off(wide / 2, fine / 2, long);
+            error.surface += 10 * (Math.PI / (fine / 2)) ** 2 * m.surfaceArea();
           }
         } else if (step.form.kind !== "box") {
           const i = axes.indexOf(step.form.along ?? "x");

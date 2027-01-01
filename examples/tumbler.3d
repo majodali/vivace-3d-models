@@ -1,0 +1,27 @@
+# Spun from one outline, which is half of what a cut through the middle shows. It starts
+# and ends on the axis. Each of its lines has a name, and that is the name of a side.
+
+model Tumbler
+  about: the Mug without its handle, with walls that are 4 mm thick all over
+
+  sizes:
+    height: 95 mm, from 70 to 130 mm
+
+  made of: stoneware, 2400 kg/m3
+
+  part tumbler: an outline spun round, standing, 82 mm across, height high
+    starts on the axis
+    foot: straight, out
+    heel: an arc, 12 mm out and 12 mm up, tangent to foot and wall
+    wall: straight, up
+    rim: an arc, 4 mm in, tangent to wall and inner wall
+    inner wall: straight, down
+    inner heel: an arc, 8 mm in and 8 mm down, tangent to inner wall and floor
+    floor: straight, in
+    its floor is 4 mm above its foot
+
+  expect:
+    overall: 82 mm wide, 82 mm deep, 95 mm high
+    the tumbler's volume is 105497.8 mm3
+    the tumbler's surface is 53552.3 mm2
+    mass is 253 g

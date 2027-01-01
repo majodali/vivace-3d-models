@@ -137,6 +137,8 @@ apart from `part` and `with`:
 | `part NAME: a box` | With none, some or all of `AMOUNT wide`, `deep`, `high`. An amount is a number with a unit, or a size by its name |
 | `part NAME: a ball` | `AMOUNT across`, or settled by relations. Its top, left and so on are its outermost points |
 | `part NAME: a cylinder` | `AMOUNT across`, and which way it lies: `standing`, with `AMOUNT high`, or `lying front to back` or `lying left to right`, with `AMOUNT long` |
+| `part NAME: an outline spun round` | Made from the lines beneath it, spun round an axis. `AMOUNT across`, and which way it lies, as of a cylinder ([below](#outlines)) |
+| `part NAME: an outline pushed left to right` | Or `pushed front to back`, or `pushed up`. Made from the lines beneath it, pushed that way. With none, some or all of `AMOUNT wide`, `deep`, `high` |
 | `part NAME:` | With nothing after it, the part is made from several shapes, in steps ([below](#a-part-made-from-several-shapes)) |
 | `relations:` | What settles sizes and places. They can also stand right beneath a part, without the word `relations:`, and there `its` and `it` are that part |
 | `may float:` | Names, or `each shelf` for those of a pattern, with commas. `no parts float` then passes over them |
@@ -153,11 +155,60 @@ Beneath a part, along with its relations and `made of:`
 | `fixed to PART` | Goes along when PART moves |
 | `hinged to PART: about EDGE, its SIDE moving WAY` | Turns. EDGE is as in `the body's top back edge`, or `its left front edge`. WAY is `up`, `down`, `to the left`, `to the right`, `to the front` or `to the back`, and is where that side sets off to as the angle grows. One line beneath: `called NAME, from 0° to 100°` |
 
+### Outlines
+
+An outline is lines that go round something flat. Spun round an axis or pushed in a direction, it makes a solid.
+
+```
+model Knob
+  part knob: an outline spun round, standing, 30 mm across
+    starts on the axis
+    foot: straight, out
+    side wall: straight, 4 mm up
+    dome: an arc, 15 mm in and 6 mm up, ending in
+
+  expect:
+    overall: 30 mm wide, 30 mm deep, 10 mm high
+    the knob's volume is 5061.1 mm3
+
+model Doorstop
+  part wedge: an outline pushed left to right, 40 mm wide
+    sole: straight, 120 mm to the back
+    heel: straight, 30 mm up
+    slope: straight, to the front and 25 mm down
+    toe: straight, down
+```
+
+| | |
+|---|---|
+| `starts on the axis` | First line of an outline that is spun. Or `starts 20 mm from the axis`, and the result has a hole through it |
+| `wall: straight, 20 mm up` | A line, its name, and where it ends, seen from where it starts |
+| `slope: straight, 4 mm to the back and 3 mm down` | One that slopes |
+| `wall: straight, up` | How far is worked out |
+| `heel: an arc, 12 mm out and 12 mm up, tangent to foot` | Part of a circle. Where it ends, and which way it goes at one end, settle all of it, its radius too |
+| `heel: an arc, 12 mm out and 12 mm up, tangent to foot and wall` | The same, and that it is tangent to the second is tested |
+| `dome: an arc, 15 mm in and 6 mm up, ending in` | Which way it goes at one end, in words: `starting up`, `ending to the left` |
+
+- **Each line starts where the one before it ends.** The last one ends where the first one starts, or on the axis if the first one starts there.
+- **A line goes the ways that it names, and no other.** So `an arc, 4 mm in` ends at the height at which it starts.
+- **Directions.** An outline that is pushed has the four that it is not pushed in. One that is spun has `out` and `in`, which are from the axis and toward it, and the two
+  along the axis.
+- **What is left out is worked out**, from the other lines, from how large the whole is said to be, or from relations. If nothing settles it, that is told.
+  `10 mm to the right and up` is refused, as the 10 mm can be meant for one way or for the whole line. `up and 10 mm to the right` is read.
+- **The name of a line is the name of a side.** `its floor is 4 mm above its foot` is read where a line lies square to a direction. One that slopes, and an arc, are in no one place. Which way a line faces is not
+  worked out, so `touches` is not said of it: `is level with` is. Names such as `top` and `start` are not free.
+- **Its other places** are as far as it goes each way, by the words for a box. One that is spun has an axis as well.
+- **Refused, with what is wrong:** lines that cross, touch or go back over each other; an arc that comes out straight; a line that would go the other way than it says; an outline
+  that comes to the axis before its end, or goes over it; two lines that turn right back at a corner, so that nothing is left of it there.
+- An outline can be a part, or a shape that is added, cut or kept within, also `endless`. **Not read:** an allowance or a rounding of one, and a hinge in the same model. How far its lines
+  go cannot hang on something that has an allowance, if anything is asked `at every allowance`.
+- `--parts` tells of each line how far it goes, and the radius of each arc.
+
 ### A part made from several shapes
 
 | | |
 |---|---|
-| `start with NAME: a box` | The first shape. A box, a ball or a cylinder, with the same after it as for a part |
+| `start with NAME: a box` | The first shape. A box, a ball, a cylinder or an outline, with the same after it as for a part |
 | `add NAME: a box` | What there was, and this |
 | `keep within NAME: a cylinder` | Only what is also in this |
 | `cut NAME: a cylinder` | What there was, without this |
@@ -172,7 +223,7 @@ Steps are taken **in the order written**. A rounding before a cut and one after 
   part has no places of its own: "the bracket's top" could be the top of several things. `the bracket's volume`, `surface`, how `high` it
   is, and how far it is from another part are said of the part. A part that is one shape by its own line
   can be cut, and not added to, so that `the lid's top` stays the top of that shape.
-- **`endless`** is said of a cylinder to be cut, or to keep within. It has no ends then, and it goes right through.
+- **`endless`** is said of a cylinder or a pushed outline to be cut, or to keep within. It has no ends then, and it goes right through.
 - **A cylinder's places** are its two ends, called `top` and `bottom`, or `front` and `back`, or `left` and `right`, the outermost line in each
   other direction, by the same words, **its axis**, and **its side**, which is all the way round. So of a cylinder that lies, `its top` is the highest line of its side.
 - **`allowance: 0 to +0.2 mm across`** beneath a shape says how much more or less than written it may come out. Of the axis nothing is
@@ -183,7 +234,7 @@ Steps are taken **in the order written**. A rounding before a cut and one after 
   `round the lid's left front, left back, right front and right back edges: 10 mm`, then `round the lid's top edges: 4 mm`. The report says how many edges each line rounded.
 - **What is not read:** a rounding of an edge that goes on past what was named; one that comes to a hole
   or another shape; one that ends at something round; the third edge at a corner in a step of its own; and two that meet at a corner that is not one of a box, such as the foot of a post on a plate,
-  unless the post's upright edge is rounded first. How each would end is not settled ([model.md, section 9](model.md#9-open-questions)). A hole or a cut can come after the rounding. Also not read: hollowing out, bevels, holes with a thread, and a hinge in a model with something round in it, other than a ball.
+  unless the post's upright edge is rounded first. How each would end is not settled ([model.md, section 9](model.md#9-open-questions)). A hole or a cut can come after the rounding. Also not read: hollowing out, bevels, blends, a circle carried along a line, holes with a thread, and a hinge in a model with something round in it, other than a ball.
 - A part that ends up in several pieces is told of, and is not a fault.
 
 Relations say where everything is with every hinge at 0°. A part is fixed or hinged once. One
@@ -283,8 +334,9 @@ the Bookshelf, the Low bookshelf, the Armchair and 100 bookshelves of other size
 same as OpenCascade gives for models built by hand
 ([test/examples.test.ts](../test/examples.test.ts)).
 
-**Parts with something round in them** are made by an engine, OpenCascade. Volumes and surfaces are right to about one part in a million, and are told with no
-more digits than that. Where a shape is, is still exact. The engine's own test is put to every step, since it can be wrong and not say so
+**Parts with something round in them** are made by an engine, OpenCascade. Volumes and surfaces are right to about one part in a million or better, and are told with no
+more digits than that. Where a shape is, is still exact, with one exception: how far an arc bulges past a slanting line between its ends is a square root, and is right to 12 digits. The
+result says so where it comes up. The engine's own test is put to every step, since it can be wrong and not say so
 ([findings.md, F21](findings.md)). A second engine, Manifold, then makes the same part out of flat faces, and if the two are further apart than those faces explain, that is
 told as a fault, with both numbers. What lies against what is found by moving one part a thousandth of a millimetre and
 asking whether it then goes into the other. An overlap is told with how much is shared and the space that it is in. What is made only of boxes needs no engine and is exact

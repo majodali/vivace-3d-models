@@ -65,7 +65,7 @@ const cases: Record<string, [what: string, from: string | RegExp, to: string, to
     ["to be refused, and good", "with shelves: 8", "with shelves: 4", ["sound", "with shelves: 4: nothing is wrong with it [line 51]"]],
   ],
   "what this version does not read is refused, never passed over": [
-    ["another shape", "part back panel: a box", "part back panel: a cone", [`"a cone" is not a shape this version can make. It makes a box, a ball and a cylinder. [line 28]`]],
+    ["another shape", "part back panel: a box", "part back panel: a cone", [`"a cone" is not a shape this version can make. It makes a box, a ball, a cylinder, and an outline that is pushed or spun round. [line 28]`]],
     ["a wish among the relations", "relations:", "relations:\n    gap is at least 200 mm", ["cannot be read", `A relation settles something, and "at least" leaves it open. Put this under "must hold:" to have it tested. [line 35]`]],
     ["a word that is nearly right", "must hold:", "must holds:", [`"must holds:" is not something a model can say in this version. It reads about, left and right, sizes, made of, part, relations, may float, must hold, expect and refused. [line 39]`]],
     ["whose left", "  sizes:", "  left and right: mine\n\n  sizes:", [`"mine" is not a standard viewpoint. They are "as you face it", "its own" and "on the map". [line 6]`]],

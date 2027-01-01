@@ -9,7 +9,7 @@ import { type Angles, roundTurned } from "../motion.ts";
 import type { Problem } from "../outline.ts";
 import { type Change, type Definition, read } from "../read.ts";
 import { listed, sayPlace, sayTerm } from "../sentence.ts";
-import { percent } from "../tell.ts";
+import { drawnLines, percent } from "../tell.ts";
 import { notLookedAt } from "../unasked.ts";
 import { readAmount, say } from "../units.ts";
 import { axes, endOf } from "../work.ts";
@@ -121,7 +121,7 @@ function work(): void {
   const w = report.worked;
   if (w) {
     const mine = report.model!.left === "its own";
-    $("rests").textContent = `${w.relations} relations, worked out exactly. Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${mine ? "its own" : "as you face it"}. The colours are the viewer's.${report.made ? ` ${listed(report.made.parts)} ${report.made.parts.length > 1 ? "were" : "was"} made by ${report.made.by}, and a volume is right to about one part in a million.${report.made.second ? ` ${report.made.second.name} made the same, and agrees to ${percent(report.made.second.within)}.` : ""}` : ""}${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
+    $("rests").textContent = `${w.relations} relation${w.relations === 1 ? "" : "s"}, worked out exactly.${w.near.length ? ` How far ${listed(w.near)} bulge${w.near.length > 1 ? "" : "s"} is right to 12 digits.` : ""} Overall ${sayOverall(w, "mm")}${report.mass ? `, ${say(report.mass, "kg")}` : ""}. Left and right are ${mine ? "its own" : "as you face it"}. The colours are the viewer's.${report.made ? ` ${listed(report.made.parts)} ${report.made.parts.length > 1 ? "were" : "was"} made by ${report.made.by}, and a volume is right to about one part in a million.${report.made.second ? ` ${report.made.second.name} made the same, and agrees to ${percent(report.made.second.within)}.` : ""}` : ""}${report.ranges ? ` ${report.ranges.tried} versions were tried over the ranges given: ${report.ranges.how}.` : ""}`;
   }
 }
 
@@ -288,13 +288,15 @@ function showParts(): void {
       if (s.said) return told.length ? told : [`${s.said[0]!.toUpperCase()}${s.said.slice(1)} are rounded: ${sayTerm(s.by)}`];
       return [`The edge where ${sayPlace(s.edges[0]!.a)} meets ${sayPlace(s.edges[0]!.b)} is rounded: ${sayTerm(s.by)}`, ...told];
     }
-    const { shape, box } = p.shapes.find((x) => x.shape === s.shape)!;
-    return [`${{ start: `It starts with ${shape.name}`, add: `${shape.name} is added`, keep: `It is kept within ${shape.name}`, cut: `${shape.name} is cut from it` }[s.do]}: ${sayShape(shape, box)}`];
+    const placed = p.shapes.find((x) => x.shape === s.shape)!;
+    const { shape, box } = placed;
+    return [`${{ start: `It starts with ${shape.name}`, add: `${shape.name} is added`, keep: `It is kept within ${shape.name}`, cut: `${shape.name} is cut from it` }[s.do]}: ${sayShape(shape, box)}`, ...drawnLines(placed)];
   };
   const first = endOf("left", report!.model!.left) === 0 ? "left" : "right";
   const from = [`${say(p.box.x[0], "mm")} from the ${first}`, `${say(p.box.y[0], "mm")} from the front`, `${say(p.box.z[0], "mm")} up`].join(", ");
   $("part").replaceChildren(
     el("p", {}, `${p.part.name}: ${long}`), el("p", { className: "soft" }, from),
+    ...(p.part.plain ? drawnLines(p.shapes[0]!).map((text) => el("p", { className: "soft" }, text)) : []),
     ...p.part.steps.flatMap((s, i) => (p.part.plain && !i ? [] : step(s, i))).map((text) => el("p", { className: "soft" }, text)),
     ...(report!.inPieces ?? []).filter((x) => x.part === p.part.name).map((x) => el("p", {}, `It is in ${x.pieces} separate pieces.`)),
     ...(p.part.madeOf ? [el("p", { className: "soft" }, p.part.madeOf.name)] : []), el("p", { className: "soft" }, "settled by ", ...where(p.from)));

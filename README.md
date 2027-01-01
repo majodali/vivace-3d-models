@@ -25,12 +25,12 @@ part lid: a box, wall thickness high
 | [docs/findings.md](docs/findings.md) | What the work has taught |
 | [docs/reference.md](docs/reference.md) | What the prototype reads and answers today |
 | [docs/words.md](docs/words.md) | Words shared with the other Vivace projects, and where they pull apart |
-| [examples/](examples/README.md) | Eleven models in the notation |
+| [examples/](examples/README.md) | Fourteen models in the notation |
 | [by-hand/](by-hand/) | The same models built by hand, to check every number in them |
 | [trials/](trials/) | Trials with readers |
 
-The prototype reads four of the examples so far: the bookshelf, the armchair, the shelf bracket and the keepsake
-box, which the part above is from.
+The prototype reads six of the examples so far: the bookshelf, the armchair, the shelf bracket, the tumbler, the wall hook and
+the keepsake box, which the part above is from.
 
 ## Build
 

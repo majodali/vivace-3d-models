@@ -1,14 +1,15 @@
 // Tests what a model claims, on the positions that were worked out.
 
 import type { Model, Named, Overall, Rounding, Rule, Shape } from "./build.ts";
-import { build, shapesOf } from "./build.ts";
+import { beyondOwn, build, sayToward, shapesOf } from "./build.ts";
+import { back, crossing, heading, past, type Piece, sameWay } from "./drawn.ts";
 import type { At, Engine, Engines, NotMade, Round, Span } from "./engines/engine.ts";
 import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
 import { type Angles, type Motion, motionOf, roundTurned } from "./motion.ts";
 import type { Problem } from "./outline.ts";
 import type { Change, Definition } from "./read.ts";
-import { axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
+import { alongAxis, axisOf, type Compare, type Direction, opposite, type Place, sayPlace, type Sentence, type Term } from "./sentence.ts";
 import { against, compareDistance, distance, greater, groups, lengthOf, longs, meeting, pieces, round, type Solid, solidOf, surface, volume, wholeBox } from "./solids.ts";
 import type { Sum } from "./solve.ts";
 import { type Long, type Sweep, sweepOf, type Worst } from "./sweep.ts";
@@ -62,7 +63,7 @@ export interface Rounded { part: string; /** The number of the step in that part
 /** Does it take a full engine, or is a second one of use? So that neither is loaded for nothing. */
 export function wanted(models: Definition[]): { full: boolean; second: boolean } {
   const parts = models.flatMap((m) => m.parts);
-  const full = parts.some((p) => p.steps.some((s) => s.do === "round" || s.shape.kind === "cylinder" || (s.shape.kind === "ball" && p.steps.length > 1)));
+  const full = parts.some((p) => p.steps.some((s) => s.do === "round" || beyondOwn(s.shape.kind, p.steps.length)));
   return { full, second: full || parts.some((p) => p.joints.some((j) => j.hinge)) };
 }
 
@@ -80,7 +81,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   const differences = sums(model.left);
   const shapes = w.parts.flatMap((p) => p.shapes);
   const solids = new Map<string, Solid>([
-    ...shapes.map((s): [string, Solid] => [s.shape.name, solidOf([{ do: "start", form: { kind: s.shape.kind, box: s.box, ...(s.shape.along ? { along: s.shape.along } : {}) } }])]),
+    ...shapes.map((s): [string, Solid] => [s.shape.name, solidOf([{ do: "start", form: s.form }])]),
     ...w.parts.map((p): [string, Solid] => [p.part.name, p.solid]),
   ]);
   const solid = (name: string) => solids.get(name)!;
@@ -91,6 +92,7 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   if (!problems.length) for (const { shape, box, from } of shapes)
     for (const [long, which] of measuresOf(shape, box))
       if (long.sign() <= 0) problems.push({ text: `${shape.name} would be ${say(long, "mm")} ${which}.`, at: from });
+  if (!problems.length) for (const { shape, form } of shapes) if (form.outline) problems.push(...drawing(shape, form.outline));
   if (!problems.length) for (const { shape, box } of shapes) {
     const { name, allowance } = shape;
     const long = allowance && measuresOf(shape, box).find(([, which]) => which === allowance.which)?.[0].add(allowance.from);
@@ -192,6 +194,46 @@ export function check(models: Definition[], name: string, changes: Change[] = []
   function needed(): NonNullable<Engines["full"]> {
     if (!full) throw new Error("There is something round here, and no engine was given that can make it.");
     return full;
+  }
+
+  /** What keeps an outline from going round something: each line goes the way that it is said to, arcs are arcs, and none crosses another. */
+  function drawing(shape: Shape, run: Piece[]): Problem[] {
+    const wrong = (text: string, ...at: number[]): Problem[] => [{ text, at }];
+    const { lines, starts } = shape.outline!;
+    const plane = shape.kind === "spun" ? ["r", shape.along] : axes.filter((x) => x !== shape.along);
+    const called = (i: number) => `${shape.name}'s ${lines[i]!.name}`;
+    for (const [i, { go, at, arc }] of lines.entries()) {
+      const p = run[i]!;
+      for (const { toward } of go) {
+        const k = toward === "out" || toward === "in" ? 0 : plane.indexOf(axisOf[toward]);
+        const far = p.to[k]!.sub(p.from[k]!).mul(Fraction.of(toward === "out" || (toward !== "in" && endOf(toward, model!.left) === 1) ? 1 : -1));
+        if (far.sign() <= 0) return wrong(`${called(i)} would go ${far.isZero() ? "nowhere" : `${say(far.abs(), "mm")} the other way`}, and is said to go ${sayToward(toward)}.`, at, shape.at);
+      }
+      if (arc && !p.arc) return wrong(`${called(i)} would be straight, as it sets off right toward its end or right away from it.`, at);
+    }
+    for (const [i, { at, arc }] of lines.entries()) {
+      if (!arc?.also) continue;
+      const k = lines.findIndex((l) => l.name === arc.also);
+      const [mine, other] = arc.at === "start" ? [heading(run[i]!, "end"), heading(run[k]!, "start")] : [heading(run[i]!, "start"), heading(run[k]!, "end")];
+      if (sameWay(mine, other)) continue;
+      const [a, b] = [mine, other].map(([x, y]) => Math.atan2(y.toNumber(), x.toNumber())) as [number, number];
+      const off = Math.abs(((((a - b) * 180) / Math.PI + 540) % 360) - 180);
+      return wrong(`${called(i)} is tangent to ${"line" in arc.off ? arc.off.line : ""}, and so it meets ${arc.also} at an angle, of ${say(new Fraction(BigInt(Math.round(off * 1000)), 1000n), "°")}. It cannot be tangent to both and end where it does.`, at, lines[k]!.at);
+    }
+    if (shape.kind === "spun") for (const [i, p] of run.entries()) {
+      const least = p.arc && past(p, 0, -1);
+      if (p.from[0].sign() < 0 || p.to[0].sign() < 0 || (least && p.from[0].add(least.by).sign() < 0)) return wrong(`${called(i)} would go over the axis that ${shape.name} is spun round.`, lines[i]!.at);
+      if (!p.arc && p.from[0].isZero() && p.to[0].isZero()) return wrong(`${called(i)} lies on the axis, so it makes no side. Leave it out${starts === "axis" ? "" : `, and say "starts on the axis"`}: an outline that starts on the axis ends there.`, lines[i]!.at);
+      const here = i > 0 && p.from[0].isZero() ? i : undefined;
+      if (here) return wrong(`The outline of ${shape.name} comes to the axis where ${lines[i]!.name} starts, which is before its end. It can only start and end there.`, lines[i]!.at);
+    }
+    for (const [i, p] of run.entries()) {
+      const k = (i + 1) % run.length;
+      if ((k || starts !== "axis") && sameWay(back(heading(p, "end")), heading(run[k]!, "start"))) return wrong(`${called(i)} and ${lines[k]!.name} turn right back where they meet, so the outline is as thin as nothing there.`, lines[i]!.at, lines[k]!.at);
+    }
+    const crossed = crossing(run, starts !== "axis");
+    if (crossed) { const [a, b] = crossed.map((p) => run.indexOf(p)) as [number, number]; return wrong(`${called(a)} and ${lines[b]!.name} cross, touch or go back over each other, so the outline does not go round one thing.`, lines[a]!.at, lines[b]!.at); }
+    return [];
   }
 
   /** What keeps a part from being made. */
@@ -587,7 +629,15 @@ export function check(models: Definition[], name: string, changes: Change[] = []
       if (!s.allowance) return [];
       const by = s.allowance.to.isZero() ? s.allowance.from : s.allowance.to;
       const o = workOut(model!, { shape: s.name, which: s.allowance.which, by });
-      if (o.is === "worked out") return [{ shape: s.name, allowance: s.allowance, by, value: valueOf(o.worked) }];
+      if (o.is === "worked out") {
+        // how far an arc bulges, and which line goes furthest, do not change evenly as its lines do
+        const drawn = (all: Placed[]) => all.flatMap((p) => p.shapes.map((x) => ({ of: x.shape, far: (x.form.outline ?? []).flatMap((l) => [0, 1].map((i) => l.to[i]!.sub(l.from[i]!))) })));
+        const then = drawn(o.worked.parts);
+        const changed = drawn(w.parts).find((x, i) => x.far.some((d, k) => d.compare(then[i]!.far[k]!) !== 0));
+        if (!changed) return [{ shape: s.name, allowance: s.allowance, by, value: valueOf(o.worked) }];
+        problems.push({ text: `With ${s.name} ${changedBy(by, s.allowance.which)}, the lines of ${changed.of.name} go further or less far. This version tries allowances only where every outline stays as it is drawn.`, at: [s.allowance.at, changed.of.at] });
+        return [];
+      }
       problems.push({ text: `If ${s.name} is ${changedBy(by, s.allowance.which)}, as its allowance lets it be, these cannot all be so.`, at: [...new Set([s.allowance.at, ...o.problems.flatMap((p) => p.at)])] });
       return [];
     }));
@@ -632,13 +682,13 @@ const measures = ["wide", "deep", "high"] as const;
 /** How big a shape is, with the word for each way. */
 export function measuresOf(s: Shape, box: Box): [Fraction, string][] {
   const [x, y, z] = longs(box) as [Fraction, Fraction, Fraction];
-  if (s.kind === "box") return [[x, "wide"], [y, "deep"], [z, "high"]];
+  if (s.kind === "box" || s.kind === "pushed") return ([[x, "wide", "x"], [y, "deep", "y"], [z, "high", "z"]] as const).flatMap(([l, which, a]) => (s.endless && a === s.along ? [] : [[l, which] as [Fraction, string]]));
   const across: [Fraction, string] = [s.along === "x" ? y : x, "across"];
   return s.kind === "ball" || s.endless ? [across] : [across, [{ x, y, z }[s.along!], s.along === "z" ? "high" : "long"]];
 }
 /** "6.6 mm across, endless, standing" */
 export const sayShape = (s: Shape, box: Box, unit = "mm"): string =>
-  [...measuresOf(s, box).map(([l, which]) => `${say(l, unit)} ${which}`), ...(s.endless ? ["endless"] : []), ...(s.along ? [{ x: "lying left to right", y: "lying front to back", z: "standing" }[s.along]] : [])].join(", ");
+  [...(s.outline ? [`an outline ${s.kind === "spun" ? "spun round" : `pushed ${s.along === "z" ? "up" : alongAxis[s.along!]}`}`] : []), ...measuresOf(s, box).map(([l, which]) => `${say(l, unit)} ${which}`), ...(s.endless ? ["endless"] : []), ...(s.along && s.kind !== "pushed" ? [{ x: "lying left to right", y: "lying front to back", z: "standing" }[s.along]] : [])].join(", ");
 /** Of a check at an angle, when something is wrong that has to be mended before there is an angle. */
 const later = "this cannot be looked at until that is mended";
 /** Overlap is looked at whether it is asked for or not, so it has been told. */

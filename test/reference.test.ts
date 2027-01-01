@@ -7,6 +7,7 @@ import { check } from "../src/check.ts";
 import { opencascade } from "../src/engines/opencascade.ts";
 import { read } from "../src/read.ts";
 import { readSentence } from "../src/sentence.ts";
+import { asSaid } from "../src/tell.ts";
 
 const doc = readFileSync(new URL("../docs/reference.md", import.meta.url), "utf8");
 
@@ -21,6 +22,16 @@ test("the file it shows says only what is so", async () => {
     assert.equal(r.verdict, "sound", r.problems.map((p) => p.text).join());
     for (const c of [...r.mustHold, ...r.expected, ...r.refused]) assert.ok(c.holds, `${c.text}: ${c.found}`);
   }
+});
+
+test("the outlines it shows are sound, and as large as it says", async () => {
+  const source = /```\n(model Knob[\s\S]*?)```/.exec(doc)![1]!;
+  const { models, problems } = read(source);
+  assert.deepEqual(problems, []);
+  const full = await opencascade();
+  for (const m of models) assert.ok(asSaid(check(models, m.name, [], { full })), m.name);
+  // what is under the dome is a disc 4 mm high and a cap of a ball, 30 mm wide and 6 mm high
+  assert.match(source, new RegExp(`volume is ${((Math.PI * 15 ** 2 * 4) + (Math.PI * 6 * (3 * 15 ** 2 + 6 ** 2)) / 6).toFixed(1)} mm3`));
 });
 
 test("each sentence it shows is read", () => {

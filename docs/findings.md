@@ -260,3 +260,19 @@ Three came out sound, and not as one would work them out, because what was asked
 | Degree 2, 10 points | 235.91 mm2 | 4.50 mm | 12.1° |
 
 The first three are tangent for any use, and two of them differ by more than 2 mm. So a blend has to be defined by the language, and not left to an engine.
+
+## F25. Outlines: what is exact, and what an engine gets wrong in silence
+
+- **An arc needs no root.** It is settled by its two ends and the way it goes at one. If those are fractions, its middle is one too. So the solver for distances is
+  enough, and lines can be related to sides of other parts like any place. Only one thing is not a fraction: how far an arc bulges past a slanting line between its
+  ends. It is taken to 12 digits, and the report says so.
+- **OpenCascade measured worse than it was said to.** Volumes were told as right to one part in a million. Where two round things cross, its usual way of
+  measuring was out by up to 27 in a million: a round hole of 38 mm through a post of 40. The shape was right, and it was looked at in too few places. This was so since the Shelf bracket, whose own
+  numbers it did not reach. Asked for one part in a million, it was out by 66, on spun arcs, which the usual way has right. Asked for one in a million million, it is out by less than
+  one in a thousand million on both. The formulas are in [test/engines.test.ts](../test/engines.test.ts).
+- **The second engine found what the first did not say.** Two arcs that touch at a corner with no angle between them: OpenCascade made something, without a word, and Manifold something else. Such a
+  corner is refused now.
+- About 3,500 outlines drawn at random agree with formulas to one part in a thousand million, and the two engines with each other as far as flat faces allow. That an outline crosses itself was held against a
+  slow and simple count, which found one fault of ours: two arcs that make a whole circle were refused.
+- **Flat faces are a poor second opinion on what is spun.** For the Tumbler they allow 0.2 %, and for the Shelf bracket 0.03 %. A fault smaller than that is not found by it. The formulas are
+  what holds here.

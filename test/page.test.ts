@@ -140,6 +140,16 @@ test("in a browser", { skip }, async (t) => {
     const said = (await p.locator("#part p").allTextContents()).filter((t: string) => /rounded/.test(t));
     assert.deepEqual(said, ["The edge where lid's left meets lid's front is rounded: 10 mm", "4 edges are rounded by 5 mm, and the rounded corner between them: lid's top edges"]);
   });
+  await t.test("an outline is told line by line, and follows its size", async () => {
+    await open("tumbler");
+    await p.waitForFunction(() => document.querySelector("#verdict")!.textContent === "sound", undefined, { timeout: 15000 });
+    await p.locator("#parts button", { hasText: "tumbler" }).click();
+    await p.fill("#sizes input[type=number]", "100");
+    assert.equal(await verdict(), "sound");
+    const said = await p.locator("#part p").allTextContents();
+    assert.equal(said[0], "tumbler: an outline spun round, 82 mm across, 100 mm high, standing");
+    assert.ok(said.includes("wall: straight, 86 mm up") && said.includes("rim: an arc, 4 mm in, with a radius of 2 mm"), said.join("\n"));
+  });
   await t.test("a page that was made small says so when something round is written in it", async () => {
     await open("bookshelf");
     await p.fill("#source", "model Peg\n  part peg: a cylinder, 10 mm across, 50 mm high, standing\n");

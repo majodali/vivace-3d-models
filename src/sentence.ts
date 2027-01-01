@@ -18,10 +18,12 @@ export type Direction = keyof typeof directions;
 /** The side that lies in a direction. */
 export const toward = (d: Direction): Side => directions[d];
 
-export type Kind = "box" | "ball" | "cylinder";
+export type Kind = "box" | "ball" | "cylinder" | "pushed" | "spun";
+export const aKind: Record<Kind, string> = { box: "a box", ball: "a ball", cylinder: "a cylinder", pushed: "an outline that is pushed", spun: "an outline that is spun" };
 /** A side of something. Of a cylinder it can be said as its axis, which is then meant in the direction that the side
- *  lies in, or as its round side, which is then meant where it comes furthest that way. */
-export interface Place { of: string; side: Side; as?: "axis" | "side" }
+ *  lies in, or as its round side, which is then meant where it comes furthest that way. Of an outline it can be one of its lines. What `side` then
+ *  says is only which of the three directions the line has one place in. */
+export interface Place { of: string; side: Side; as?: "axis" | "side"; line?: string }
 /** The opposite, for telling which way something is off. */
 export const opposite: Record<Direction, Direction> = {
   "right of": "left of", "left of": "right of", behind: "in front of", "in front of": "behind", above: "below", below: "above",
@@ -61,9 +63,11 @@ export interface Names {
   all?: { parts: string[]; sizes: string[] };
   /** What it is. A part that is made from several shapes is none of them, and "made". */
   kind?(name: string): Kind | "made" | undefined;
-  /** Of a cylinder, which way its axis runs, and whether it has no ends. */
+  /** Which way a cylinder's axis runs, or what an outline is spun round or pushed along. And whether it has no ends. */
   along?(name: string): Axis | undefined;
   endless?(name: string): boolean;
+  /** Of an outline, its lines. `square`: the one direction that a line has a place in, if it has one. And what it is if it has none. */
+  lines?(name: string): { name: string; square?: Axis; is?: string }[] | undefined;
   /** Of a part that is made from several shapes, their names. */
   madeFrom?(name: string): string[] | undefined;
   /** Is it cut away, so that its sides face into it? */
@@ -172,15 +176,20 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   }
 
   /** "the body's left, right and front", "the hole's axis"; with no sides after it, the same sides as the other's. */
-  function places(ws: string[], far: number): { of: string; sides: Side[]; as?: "axis" | "side" } | undefined {
+  function places(ws: string[], far: number): { of: string; sides: Side[]; as?: "axis" | "side"; line?: string } | undefined {
     const own = ws[0] === "its";
     const at = own ? 0 : ws.lastIndexOf("'s");
     if (at < 0) return notes.tell(far, `"${spoken(ws)}" does not say which side. Say "the ${ws.filter((w) => w !== "the").join(" ")}'s top", or another side.`);
     const of = single(own ? (names.its ?? notes.tell(far, `"its" has nothing to stand for here.`)) : part(ws.slice(0, at), far), far);
     if (!of) return undefined;
     const list = ws.slice(at + 1);
-    if (list.length === 1 && (list[0] === "axis" || list[0] === "side"))
-      return names.along?.(of) ? { of, sides: [], as: list[0] } : notes.tell(far + 1, list[0] === "axis" ? `${of} is not a cylinder, so it has no axis. "it is centred on B" is said of anything.` : `"${spoken(ws)}" does not say which side.`);
+    const line = names.lines?.(of)?.find((l) => l.name === list.join(" "));
+    if (line) return { of, sides: [], line: line.name };
+    if (list.length === 1 && (list[0] === "axis" || list[0] === "side")) {
+      const kind = names.kind?.(of);
+      if (kind === "cylinder" || (kind === "spun" && list[0] === "axis")) return { of, sides: [], as: list[0] };
+      return notes.tell(far + 1, list[0] === "axis" ? `${of} is ${aKind[kind as Kind] ?? "a box"}, so it has no axis. "it is centred on B" is said of anything.` : `"${spoken(ws)}" does not say which side.`);
+    }
     const got: Side[] = [];
     for (let k = 0; k < list.length; k++) {
       const between = k % 2 === 1;
@@ -188,7 +197,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
       if (between && last && list[k] === "," && list.every((w, i) => i % 2 || (sides as readonly string[]).includes(w)))
         return notes.tell(far + 1, `"${spoken(list)}" needs "and" before the last: "${listed(list.filter((_, i) => i % 2 === 0))}".`);
       if (between ? list[k] !== (last ? "and" : ",") : !(sides as readonly string[]).includes(list[k]!))
-        return notes.tell(far + 1, `"${spoken(list)}" is not a side or a list of them. A box has ${listed([...sides])}.`);
+        return notes.tell(far + 1, unknown(of, list));
       if (!between) got.push(list[k] as Side);
     }
     if (list.length && list.length % 2 === 0) return notes.tell(far + 1, `"${spoken(list)}" is not a side or a list of them.`);
@@ -198,10 +207,24 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     return { of, sides: got };
   }
 
+  function unknown(of: string, list: string[]): string {
+    const lines = names.lines?.(of)?.map((l) => l.name);
+    return lines ? `"${spoken(list)}" is not a side of ${of}. Its lines are ${listed(lines)}, and it has ${listed([...sides])}, which are as far as it goes each way.${meant(spoken(list), lines)}`
+      : `"${spoken(list)}" is not a side or a list of them. A box has ${listed([...sides])}.`;
+  }
+
+  /** A line of an outline, as a place. Only one that runs square to a direction is in one place that way. */
+  function lined(of: string, line: string, far: number, toward?: Side): Place | undefined {
+    const { square, is } = names.lines!(of)!.find((l) => l.name === line)!;
+    if (!square) return notes.tell(far, `${of}'s ${line} ${is}, so it is not in one place in any direction.`);
+    return { of, line, side: toward && axisOf[toward] === square ? toward : sides.findLast((side) => axisOf[side] === square)! };
+  }
+
   /** With `toward`, it can be an axis, which is then meant in that direction. */
   function one(ws: string[], far: number, toward?: Side): Place | undefined {
     const p = places(ws, far);
     if (!p) return undefined;
+    if (p.line) return lined(p.of, p.line, far + 1, toward);
     if (p.as === "axis" && toward) return placed(p.of, toward, p.as, far + 1);
     if (p.sides.length === 1) return { of: p.of, side: p.sides[0]! };
     return notes.tell(far + 1, `"${spoken(ws)}" should be one side.`);
@@ -228,6 +251,8 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
   function touches(a: string[], b: string[]): Sentence | undefined {
     const [p, q] = [one(a, 1), one(b, 2)];
     if (!p || !q) return undefined;
+    const line = [p, q].find((x) => x.line);
+    if (line) return notes.tell(5, `${sayPlace(line)} is a line of an outline, and this version does not work out which way that faces. Say "is level with".`);
     const [inA, inB] = [names.hollow?.(p.of), names.hollow?.(q.of)];
     if (inA && inB) return notes.tell(5, `both are cut away, so there is nothing there to touch. Say "is level with".`);
     if (inA || inB) {
@@ -242,13 +267,19 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const [p, q] = [part(a, 1), one(b, 2)];
     if (!p || !q) return undefined;
     const kind = names.kind?.(p);
-    if (kind !== "ball") return notes.tell(5, `${p} is ${kind === "made" ? "made from several shapes" : `a ${kind ?? "box"}`}, so more than one of its places could be there. Say which side touches, and what it is centred on.`);
+    if (q.line) return notes.tell(5, `${sayPlace(q)} is a line of an outline, and this version does not say where its middle is.`);
+    if (kind !== "ball") return notes.tell(5, `${p} is ${kind === "made" ? "made from several shapes" : aKind[kind ?? "box"]}, so more than one of its places could be there. Say which side touches, and what it is centred on.`);
     return { form: "touches middle", a: p, b: q };
   }
 
   function levelWith(a: string[], b: string[]): Sentence | undefined {
     const [p, q] = [places(a, 1), places(b, 2)];
     if (!p || !q) return undefined;
+    if (p.line || q.line) {
+      const [x, y] = [one(a, 3), one(b, 4)];
+      if (!x || !y) return undefined;
+      return axisOf[x.side] === axisOf[y.side] ? { form: "level", pairs: [[x, y]] } : notes.tell(5, `${sayPlace(x)} and ${sayPlace(y)} do not lie the same way, so they cannot be level.`);
+    }
     if (p.as === "axis" && q.as === "axis") return notes.tell(5, `two axes can be level in more than one direction. Say which, as in "${p.of} is centred on ${q.of}, ${alongAxis[(["z", "x", "y"] as const).find((x) => x !== names.along!(p.of) && x !== names.along!(q.of))!]}".`);
     if (p.as === "axis" || q.as === "axis") {
       const [axis, other] = p.as === "axis" ? [p, q] : [q, p];
@@ -283,7 +314,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     if (!p || !q) return undefined;
     const axis = axisOf[toward(direction)];
     const off = [p, q].find((x) => axisOf[x.side] !== axis);
-    if (off) return notes.tell(6, `"${direction}" is said of places that lie ${alongAxis[axis]}, and a ${off.side} does not.`);
+    if (off) return notes.tell(6, `"${direction}" is said of places that lie ${alongAxis[axis]}, and ${off.line ? sayPlace(off) : `a ${off.side}`} does not.`);
     return { a: p, b: q };
   }
 
@@ -306,6 +337,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const amount = term(by, 1);
     const q = places(b, 3);
     if (!amount || !q) return undefined;
+    if (q.line) return notes.tell(4, `a line has no ${which}. Say in which direction, as in "${spoken(by)} above ${spoken(b)}".`);
     if (!q.sides.length) return notes.tell(4, `"${spoken(b)}" does not say which side.`);
     if (a.includes("'s") || a[0] === "its") {
       const several = places(a, 2);
@@ -333,7 +365,7 @@ export function readSentence(text: string, names: Names): { sentence: Sentence }
     const thing = (ws: string[], far: number): { of: string; as?: "axis" | "side" } | undefined => {
       if (!ws.includes("'s") && ws[0] !== "its") { const of = single(part(ws, far), far); return of ? { of } : undefined; }
       const p = places(ws, far);
-      return p && (p.as === "axis" ? p : notes.tell(far + 1, `"${spoken(ws)}" is a side, and what is centred is a whole thing, or an axis.`));
+      return p && (p.as === "axis" ? { of: p.of, as: p.as } : notes.tell(far + 1, `"${spoken(ws)}" is ${p.line ? "a line" : "a side"}, and what is centred is a whole thing, or an axis.`));
     };
     const [a1, b1] = [thing(a, 1), thing(comma < 0 ? rest : rest.slice(0, comma), 2)];
     if (!a1 || !b1) return undefined;
@@ -380,7 +412,7 @@ export function spokenOf(s: Sentence): string[] {
 }
 
 const key = (s: Sentence): string => tell(s);
-export const sayPlace = (p: Place): string => `${p.of}'s ${p.as ?? p.side}`;
+export const sayPlace = (p: Place): string => `${p.of}'s ${p.line ?? p.as ?? p.side}`;
 export const sayTerm = (t: Term): string =>
   t.is === "size" ? t.name : t.is === "mass" ? "mass" : t.is === "overall" ? `overall ${{ wide: "width", deep: "depth", high: "height" }[t.which]}` : t.is === "volume" || t.is === "surface" ? `${t.of}'s ${t.is}` : say(t.amount.value, t.amount.unit);
 

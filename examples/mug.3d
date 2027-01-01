@@ -1,0 +1,39 @@
+# It takes something from each step of docs/construction.md: an outline spun round, a body
+# hollowed out, a circle carried along a line, and a blend. The prototype reads the first
+# of them so far, and the Tumbler is this mug with no more than that.
+
+model Mug
+  about: a mug of stoneware, whose handle flows into its body
+
+  made of: stoneware, 2400 kg/m3
+
+  part mug:
+    start with body: an outline spun round, standing, 82 mm across, 95 mm high
+      starts on the axis
+      foot: straight, out
+      heel: an arc, 12 mm out and 12 mm up, tangent to foot and wall
+      wall: straight, up
+      brim: straight, in
+    hollow out the body from its brim, leaving 4 mm
+    round the body's brim edges: 1.5 mm
+    add handle: a circle, 12 mm across, carried along grip
+    blend the handle into the body's wall: 10 mm along the handle, 6 mm along the wall
+
+  line grip:
+    upper arm: straight, 14 mm to the right
+    upper bend: an arc, 15 mm to the right and 15 mm down, tangent to upper arm and hold
+    hold: straight, 20 mm down
+    lower bend: an arc, 15 mm to the left and 15 mm down, tangent to hold and lower arm
+    lower arm: straight, 14 mm to the left
+    its start is 2 mm inside the body's right
+    its start is 17 mm below the body's top
+    it is centred on the body, front to back
+
+  must hold:
+    grip's hold is at least 26 mm right of the body's right
+      because: fingers need 20 mm beside a handle that is 12 mm thick
+
+  expect:
+    overall: 115 mm wide, 82 mm deep, 95 mm high
+    the mug's volume is 116940.9 mm3
+    mass is 281 g

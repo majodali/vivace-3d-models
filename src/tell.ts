@@ -4,10 +4,11 @@ import { type Checked, measuresOf, type Report, sayBox, sayChanges, sayOverall, 
 import { own } from "./engines/own.ts";
 import { Fraction } from "./fraction.ts";
 import { type Angles, roundTurned, settled } from "./motion.ts";
-import { shapesOf } from "./build.ts";
+import { type Drawn, sayToward, type Shape, shapesOf } from "./build.ts";
+import { type Piece, radius } from "./drawn.ts";
 import type { Problem } from "./outline.ts";
 import type { Left } from "./read.ts";
-import { listed } from "./sentence.ts";
+import { axisOf, listed } from "./sentence.ts";
 import { notLookedAt } from "./unasked.ts";
 import { say, small } from "./units.ts";
 import { axes, type Box, endOf, type Placed } from "./work.ts";
@@ -28,11 +29,26 @@ function where(b: Box, left: Left): string {
 /** A shape that a part is made from. Of a cylinder, where its axis is, and its first end if it has one. */
 export function whereShape({ shape: s, box: b }: Placed["shapes"][number], left: Left): string {
   if (s.kind === "box") return where(b, left);
+  if (s.kind === "pushed") return `${sayShape(s, b)}; ${where(b, left).split("; ")[1]}`;
   if (s.kind === "ball") return `${say(measuresOf(s, b)[0]![0], "mm")} across; ${where(b, left).split("; ")[1]}`;
   const from = [`from the ${endOf("left", left) === 0 ? "left" : "right"}`, "from the front", "up"];
   const at = axes.flatMap((x, i) => (x === s.along ? [] : [`${say(b[x][0].add(b[x][1]).mul(Fraction.half), "mm")} ${from[i]}`]));
   const end = axes.indexOf(s.along!);
   return `${sayShape(s, b)}; its axis ${at.join(", ")}${s.endless ? "" : `, and it starts ${say(b[s.along!][0], "mm")} ${from[end]}`}`;
+}
+/** Each line of an outline, with how far it goes, and how round an arc is. */
+export function drawnLines({ shape, form }: Placed["shapes"][number]): string[] {
+  const far = (s: Shape, p: Piece, go: Drawn["go"]): string =>
+    go.map(({ toward }) => {
+      // the first of its two directions is out from the axis, or the first of x, y and z that it lies in
+      const k = s.kind === "spun" ? (toward === "out" || toward === "in" ? 0 : 1) : axisOf[toward as "top"] === axes.find((x) => x !== s.along) ? 0 : 1;
+      return `${say(p.to[k]!.sub(p.from[k]!).abs(), "mm")} ${sayToward(toward)}`;
+    }).join(" and ");
+  return (shape.outline?.lines ?? []).map((l, i) => {
+    const p = form.outline![i]!;
+    const r = radius(p);
+    return `${l.name}: ${l.arc ? "an arc" : "straight"}, ${far(shape, p, l.go)}${r ? `, with a radius of ${say(r.value, "mm")}` : ""}`;
+  });
 }
 const does = { start: "the start of", add: "added to", keep: "which it is kept within, for", cut: "cut from" } as const;
 
@@ -74,7 +90,7 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
     out.push("", `Parts, from the front, bottom and ${first} of it all`);
     for (const { part, box, shapes } of w.parts) {
       if (!part.plain) out.push(`  ${part.name}, made from ${listed(shapes.map((s) => s.shape.name))}`);
-      for (const s of shapes) out.push(`  ${s.shape.name}${part.plain && s === shapes[0] ? "" : `, ${does[s.does]} ${part.name}`}: ${part.plain && s === shapes[0] && s.shape.kind === "box" ? where(box, r.model.left) : whereShape(s, r.model.left)}`);
+      for (const s of shapes) out.push(...[`  ${s.shape.name}${part.plain && s === shapes[0] ? "" : `, ${does[s.does]} ${part.name}`}: ${part.plain && s === shapes[0] && s.shape.kind === "box" ? where(box, r.model.left) : whereShape(s, r.model.left)}`, ...drawnLines(s).map((l) => `    ${l}`)]);
     }
   }
   if (r.mustHold.length) out.push("", "Must hold", ...r.mustHold.map(tried));
@@ -86,7 +102,8 @@ export function tell(r: Report, source: string, parts = false, angles?: Angles):
     const n = r.model.parts.length;
     const loose = r.model.parts.flatMap(shapesOf).filter((s) => s.allowance).length;
     out.push("", "What this rests on",
-      `  ${w.relations} relations, worked out exactly, and each tried again on the answer.`,
+      `  ${w.relations} relation${w.relations === 1 ? "" : "s"}, worked out exactly, and each tried again on the answer.`,
+      ...(w.near.length ? [`  How far ${listed(w.near)} bulge${w.near.length > 1 ? "" : "s"} cannot be written as a fraction, so that and what hangs on it is right to 12 digits.`] : []),
       `  ${n > 1 ? `Every pair of the ${n} parts was looked at for overlap${r.motion?.hinges.length ? ", with every hinge at 0°" : ""}.` : "There is one part, so nothing can overlap."}`,
       ...(r.made ? [`  ${listed(r.made.parts)} ${r.made.parts.length > 1 ? "were" : "was"} made by ${r.made.by}. A volume or a surface, and the mass from it, is right to about one part in a million.${r.made.second ? ` ${r.made.second.name}, which shares no code with it, made the same out of flat faces and agrees, as closely as those allow: to ${percent(r.made.second.within)}.` : ""}`] : []),
       ...(loose ? [`  ${loose} shape${loose > 1 ? "s have" : " has"} an allowance. ${r.model.mustHold.some((c) => c.allowance) ? `What is asked "at every allowance" was looked at with each of them at both ends, in the combination that is worst.` : ""} All else is at the sizes as written.`.replace("  All", " All")] : []),

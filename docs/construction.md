@@ -1,20 +1,20 @@
 # Construction: what there is, and what could be added
 
-> A proposal (G24). Nothing here is settled, and the words are only to show what is meant.
+> A proposal (G24). Of the order in section 5, step 1 is built, and the mug is written (G25). What is not built is not settled, and the words are only to show what is meant.
 
 ## 1. What there is
 
 | | Read by the prototype | In the model or an example, not read yet |
 |---|---|---|
 | **Whole shapes** | Box, cylinder, ball | Cone, plane, a shape from a file |
-| **From an outline** | | An outline pushed along a line, or spun round one |
-| **Lines** | | Straight, along or between places, drawn tight round two pulleys, from a file |
+| **From an outline** | Pushed along one of the three directions, or spun all round an axis | A circle carried along a line |
+| **Lines** | In an outline: straight, and arcs, tangent or at an angle | In space: lines end to end, straight, along or between places, drawn tight round two pulleys, from a file |
 | **Combined** | `start with`, `add`, `keep within`, `cut` | `cut`, with everything on one side of a plane |
-| **Done to it** | `round`, on straight edges of boxes | |
+| **Done to it** | `round`, on straight edges of boxes | `hollow out`, `blend`, `round` on a rim |
 | **Placed** | Along the three directions, and turned by a hinge. Repeated by a count or a list of words | At an angle. Along a line. Repeated along a line |
 
-So all that is read starts from a finished solid. What stands beneath a solid is missing: points, lines, outlines and surfaces that an author can
-shape. That is the gap, more than any one shape.
+When this was first written, all that was read started from a finished solid, and what stands beneath one was missing: points, lines, outlines and surfaces that an author
+can shape. That was the gap, more than any one shape. Outlines are there now.
 
 ## 2. What could be added
 
@@ -64,10 +64,19 @@ the patch is part of a ball, or has no size.
 
 | | What | What it opens |
 |---|---|---|
-| 1 | Outlines of straight lines and arcs, **pushed** and **spun** | Cone, wedge, ring, polygon, slot, channel. Most made parts |
+| 1 | Outlines of straight lines and arcs, **pushed** and **spun**. **Done**: [tumbler.3d](../examples/tumbler.3d), [wall-hook.3d](../examples/wall-hook.3d) | Cone, wedge, ring, polygon, slot, channel. Most made parts |
 | 2 | Any angle, mirror, bevel, hollow out, repeat round an axis. Rounding of any edge between flat, cylindrical and spun sides | Housings, wheels, flanges |
 | 3 | Paths, and an outline **carried** along one. Outlines **drawn over**, straight between | Pipes, handles, threads, ducts |
 | 4 | Splines: as lines, then drawn over smoothly, then patches and **blends** | Handles that flow into a body, grips, hulls |
 
-*Recommended:* an example first, a **mug**: its body spun, hollowed out, its handle carried along a path and blended into the body. It needs one thing from
-each step, and its volume can be worked out by hand but for the blend.
+The example that leads is the **[mug](../examples/mug.3d)**: its body spun and hollowed out, its handle carried along a line and blended into the body. It needs something from
+each step. Its volume is worked out by hand, the blend too, now that a blend is defined ([model.md, 3.2](model.md#32-what-takes-the-place-of-an-edge)).
+
+## 6. What the mug showed
+
+- **No spline is needed for it.** A blend from a pipe to a wall is a parabola at each angle round the pipe. So step 4 can begin with blends of that kind, and splines that an author shapes wait for
+  an example that needs them, such as a grip or a hull.
+- **`hollow out` can be drawn.** The Tumbler is the mug's body with its hollow in the outline, seven lines in place of four. What `hollow out` adds is that the walls stay as thick when the outside
+  changes, and that it works on a body that is not from one outline.
+- **The handle has to go into the wall**, by 2 mm here, as the end of a pipe is flat and the wall is round. An author has to think of that. A way to say "up to the wall" would be better.
+- **Sides have names now**, one for each line, as recommended in section 4. `the edge where the wall meets the foot` can come with step 2.

@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { looks } from "../by-hand/outlines.ts";
 import { manifold } from "../src/engines/manifold.ts";
 import { opencascade } from "../src/engines/opencascade.ts";
 import { Fraction } from "../src/fraction.ts";
@@ -103,6 +104,37 @@ test("roundings that meet, by hand", () => {
   near(made(plate, `add box ${of}`, uprights(8), `round bottom of ${of} by 2`, `round top of ${of} by 7`), 114000 - alone(8, 80) + alone(2, 76) + 4 * outside(8, 2) - alone(7, 76) - 4 * within(8, 7), "the foot, and then the top");
 });
 
+test("round things that cross, by formula", () => {
+  // A round hole right through a round post, `off` from its middle. Over the end of the hole, the post is so wide, and its side so much larger than that end.
+  // Round the hole, its wall is as long as the post is wide there.
+  const wide = (post: number, y: number) => 2 * Math.sqrt(post ** 2 - y ** 2);
+  for (const [post, hole, off] of [[41, 6, 0], [41, 30, 0], [30, 24, 0], [20, 5, 7], [100, 3, 50]] as const) {
+    let [gone, side, wall] = [0, 0, 0];
+    for (let i = 0; i < 400; i++) {
+      const turn = (2 * Math.PI) / 400;
+      const at = (t: number) => off + hole * t * Math.sin(turn * i);
+      wall += wide(post, at(1)) * hole * turn;
+      for (const [t, w] of looks) {
+        gone += wide(post, at(t)) * hole ** 2 * t * w * turn;
+        side += 2 * ((2 * post) / wide(post, at(t))) * hole ** 2 * t * w * turn;
+      }
+    }
+    const made = full.make(solid(`start cylinder z 0..${2 * post} 0..${2 * post} 0..200`, `cut cylinder x -10..${2 * post + 10} ${post + off - hole}..${post + off + hole} ${100 - hole}..${100 + hole}`));
+    assert.ok(!("not" in made));
+    near(made.volume, Math.PI * post ** 2 * 200 - gone, `${hole} through ${post}, ${off} off: volume`, 1e-8);
+    near(made.surface, 2 * Math.PI * post * (200 + post) - side + wall, `${hole} through ${post}, ${off} off: surface`, 1e-7);
+  }
+  // of two as thick as each other, 16/3 of the radius cubed is in both
+  const even = full.make(solid("start cylinder z 0..40 0..40 0..200", "cut cylinder x -10..50 0..40 80..120"));
+  assert.ok(!("not" in even));
+  near(even.volume, Math.PI * 400 * 200 - (16 / 3) * 8000, "as thick as each other", 1e-8);
+});
+test("no line is drawn where there is no edge", () => {
+  // of a bar and of a hole through it, only the rings at both ends
+  const { edges } = full.skin(solid("start cylinder z 0..40 0..40 0..60", "cut cylinder z 10..30 10..30 -5..90"));
+  assert.ok(edges.length > 100);
+  for (let i = 0; i < edges.length; i += 2) assert.ok(Math.abs(edges[i]![2] - edges[i + 1]![2]) < 1e-9);
+});
 test("how some roundings would meet is not said, so they are refused", () => {
   const of = "0..40 0..30 0..20";
   const block = `start box ${of}`;

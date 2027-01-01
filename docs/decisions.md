@@ -232,3 +232,27 @@ Then this question of blending edges at corners becomes more general, e.g. using
 
 *Read as:* the rules of G23 stay as the defaults for boxes. A blend in general is a surface that the author can shape, and they are cases of it.
 What there is, and what could be added in which order, is proposed in [construction.md](construction.md). None of that is settled.
+
+## G25. The mug first, then outlines pushed and spun
+
+"Start with the mug", to "Shall I write the mug example first, then build outlines that are pushed and spun?"
+
+*Written:* [mug.3d](../examples/mug.3d), which needs something from each step of [construction.md](construction.md), and two smaller ones that need only the first, as the prototype
+cannot read a file in which it does not know a line: [tumbler.3d](../examples/tumbler.3d), spun, and [wall-hook.3d](../examples/wall-hook.3d), pushed.
+
+*Built so, open to correction:*
+
+- Lines stand one beneath the other, each with a name, and each starts where the one before it ends. A line's name is the name of its side.
+- A line goes the ways that it names and no other, so `an arc, 4 mm in` ends level with where it starts. Elsewhere, what is not said is open. Here that would
+  make two words of most lines three. How far can be left out.
+- `25 mm down and to the front` is refused, as the 25 mm can be meant for the whole line. `to the front and 25 mm down` is read. Both were refused at first, until the second was written in
+  [reference.md](reference.md) without a thought.
+- An arc is its end and the way it goes at one end: `tangent to foot`, `starting up`, `ending in`. Of `tangent to A and B` the second is tested. There is no way to give a radius.
+- `out` and `in` for what is spun, and for no other.
+- An outline that starts on the axis ends on it, and any other ends where it starts. Neither is written.
+- A corner with no angle, where a line turns right back, is refused: nothing is left of it there, and the two engines did not agree on one.
+
+*In the mug, not built, and least certain:*
+
+- `hollow out the body from its brim, leaving 4 mm`; `a circle, 12 mm across, carried along grip`; `line grip:` with its own lines beneath it.
+- `round` is an arc, `bevel` a straight line and `blend` a parabola ([model.md, 3.2](model.md#32-what-takes-the-place-of-an-edge)).

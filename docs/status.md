@@ -1,12 +1,12 @@
 # Status
 
-*2026-12-31.*
+*2027-01-01.*
 
 ## Where things stand
 
 | Step (G12, G16) | |
 |---|---|
-| 1. Charter, core model, examples | **Done.** Eleven examples; every number in them built by hand and tested |
+| 1. Charter, core model, examples | **Done.** Fourteen examples; every number in them built by hand and tested |
 | 2. Reading trial | **Done**, 61 of 62 right, faults mended ([results](../trials/reading-1/results.md)). The mended texts have not been read again |
 | 3. Prototype, slice 1: the Bookshelf | **Done, for review.** From text to a page in which its sizes and its text can be changed ([reference.md](reference.md)) |
 | 4. Comparison with CadQuery, on boxes | **Done.** Agents can write the notation. No difference in accuracy, and the smaller model was slower with ours ([results](../trials/comparison-1/results.md)) |
@@ -16,9 +16,10 @@
 | 8. Movement without steps (G22) | **Done, for review.** `at every` leaves no angle out, and takes several hinges together |
 | 9. Prototype, slice 3: the Shelf bracket | **Done, for review.** Parts made in steps, cylinders, rounding, allowances, surface, and a full engine, in the page too |
 | 10. Roundings that meet at a corner (G23) | **Done, for review.** Several edges in one step, all round a side, and on round a corner. Kept as the defaults for boxes |
-| 11. Larger solver, exports, links | Not started |
+| 11. Construction, step 1: outlines (G24, G25) | **Done, for review.** Straight lines and arcs, pushed and spun: the Tumbler and the Wall hook. The Mug is written, and waits for steps 2 to 4 |
+| 12. Larger solver, exports, links | Not started |
 
-The prototype reads boxes, balls and cylinders, parts made from several of them, relations along the three directions, and
+The prototype reads boxes, balls, cylinders and outlines that are pushed or spun, parts made from several of them, relations along the three directions, and
 hinges. It has its own exact solver, and its own geometry for what is made of boxes and for whole balls. OpenCascade makes the rest. Manifold gives a second
 opinion on that and on what is turned.
 
@@ -56,6 +57,8 @@ opinion on that and on what is turned.
 - `top front edges` and `top and left front edges` are refused, as each can be read in two ways.
 - An allowance changes nothing unless it is asked about, `at every allowance`. If nothing asks, that is told with what was not looked at.
 - A part that ends up in several pieces is told of, and is not a fault.
+- **A line of an outline goes the ways that it names and no other**, so `an arc, 4 mm in` ends level with where it starts. An arc is its end and the way it goes at one end, and there is no way
+  to give a radius. The rest is in [decisions.md, G25](decisions.md).
 - If the two engines do not agree, the model is not sound, and both numbers are told.
 - The colours in the view are the viewer's. The language has no colour yet.
 
@@ -82,7 +85,10 @@ opinion on that and on what is turned.
 - A cut that takes nothing away, because it misses the part, is not told of.
 - In the page, the size label at the left can be cut off when a model is much wider than it is deep.
 - At every allowance only distances in a direction are tried, and not whether a pin still goes into its hole.
-- No cones, bevels, hollowing out, threads, or outlines that are pushed along or spun.
+- No bevels, hollowing out, threads, blends, or shapes carried along a line. A cone is a spun outline, and has no word of its own yet.
+- An outline has no allowance, and its edges cannot be rounded. Which way its lines face is not worked out, so `touches` is not said of them. How far its lines go cannot hang on
+  something that has an allowance.
+- For what is spun, the second engine agrees to 0.2 % and no closer.
 - Several hinges at given angles are asked with `--at`, and not in a sentence. One that drives another cannot be said.
 - Each version within a range is searched anew. A screen with three hinges and two ranges, 26 versions, takes 2 s, in the page too when its text
   is changed.
@@ -90,7 +96,7 @@ opinion on that and on what is turned.
 
 ## Next
 
-1. The construction primitives (G24): what there is and what could be added is proposed in [construction.md](construction.md). *Recommended:* the mug as an example first,
-   then outlines of lines and arcs, pushed and spun.
+1. Construction, step 2 ([construction.md](construction.md)): `hollow out`, bevel, rounding a rim, any angle, mirror, repeat round an axis. *Recommended:* first what the Mug needs of it, hollowing out and
+   rounding its brim, then step 3, which carries its handle.
 2. Slice 4. *Recommended:* the Desk lamp, with its chain of joints, round things that turn, and a pose that is solved. Another way on is to write the Shelf bracket
    to a STEP file, which is what CAM takes, and is small now that the engine is there.

@@ -1,8 +1,9 @@
 // OpenCascade, through replicad. It holds a round thing as round, so it is the engine for
-// what our own geometry cannot make: cylinders, rounded edges, and a ball with something cut from it.
+// what our own geometry cannot make: cylinders, outlines, rounded edges, and a ball with something cut from it.
 
 import * as R from "replicad";
 import init from "replicad-opencascadejs";
+import { at, seen } from "../drawn.ts";
 import type { Fraction } from "../fraction.ts";
 import { again, type Meeting, meetings, twice, wayOf, without } from "../rounding.ts";
 import { axes, type Box, longs, type Solid, type Step } from "../solids.ts";
@@ -25,6 +26,12 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
     start({ instantiateWasm: (imports, done) => void WebAssembly.instantiate(wasm as BufferSource, imports).then((x) => done((x as unknown as WebAssembly.WebAssemblyInstantiatedSource).instance), bad) }).then(good, bad);
   }));
   R.setOC(oc);
+  // Left to itself it looks at a side in few places, and where two round things cross that was out by up to 27 parts in a million. Asked for `fine`, it looks again in
+  // more, and stops too soon: asked for 1e-6 it was out by 66 in a million, and asked for this by less than one in a thousand million.
+  const fine = 1e-12;
+  const measured = (by: (all: InstanceType<Kernel["GProp_GProps"]>) => void): number => { const all = new oc.GProp_GProps(); by(all); const much = all.Mass(); all.delete(); return much; };
+  const volumeOf = (shape: R.AnyShape): number => measured((all) => oc.BRepGProp.VolumeProperties(shape.wrapped, all, fine, false, false));
+  const areaOf = (shape: R.AnyShape): number => measured((all) => oc.BRepGProp.SurfaceProperties(shape.wrapped, all, fine, false));
   const kept = new Map<string, Kept | NotMade>();
 
   function make(s: Solid, scale: number): Kept | NotMade {
@@ -55,13 +62,13 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
           if (next === "fails") return { not: next, step: i };
           shape = next;
         }
-        if (R.measureVolume(shape) <= same * R.measureArea(shape)) return { not: "nothing", step: i };
+        if (volumeOf(shape) <= same * areaOf(shape)) return { not: "nothing", step: i };
       } catch {
         return { not: "fails", step: i };
       }
     }
     const [from, to] = shape!.boundingBox.bounds;
-    return { shape: shape!, scale, made: { volume: R.measureVolume(shape!) / scale ** 3, surface: R.measureArea(shape!) / scale ** 2, box: { from: from.map((x) => x / scale) as V, to: to.map((x) => x / scale) as V }, bodies: shape!.solids.length, rounds } };
+    return { shape: shape!, scale, made: { volume: volumeOf(shape!) / scale ** 3, surface: areaOf(shape!) / scale ** 2, box: { from: from.map((x) => x / scale) as V, to: to.map((x) => x / scale) as V }, bodies: shape!.solids.length, rounds } };
   }
 
   const sound = (shape: Shape): boolean => {
@@ -135,7 +142,7 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
       const corner = R.makeBox(middle.map((x, i) => (i === w ? m.p[w]! + Math.min(0, r * m.into[w]!) : Math.min(x, x - most * m.into[i]!))) as V, middle.map((x, i) => (i === w ? m.p[w]! + Math.max(0, r * m.into[w]!) : Math.max(x, x - most * m.into[i]!))) as V);
       let ring = corner.intersect(R.makeCylinder(most, r, middle, up)) as Shape;
       if (least > same) ring = ring.cut(R.makeCylinder(least, r, middle, up));
-      const part = R.measureVolume(base.intersect(ring)) / R.measureVolume(ring);
+      const part = volumeOf(base.intersect(ring)) / volumeOf(ring);
       if (part > 1e-5 && part < 1 - 1e-5) return { not: "reach", edge: m.now[0]! };
     }
 
@@ -186,8 +193,8 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
         if (to === "fails") return { not: "round" };
         next = to;
       }
-      const before = R.measureVolume(shape);
-      const right = Math.abs(R.measureVolume(next) - before - change) < Math.abs(change) * 1e-3 + before * 1e-6;
+      const before = volumeOf(shape);
+      const right = Math.abs(volumeOf(next) - before - change) < Math.abs(change) * 1e-3 + before * 1e-6;
       if (!right || !sound(next) || next.solids.length !== shape.solids.length) return { not: "round" };
       return { shape: next, round: { step: now, corners: rings.length, creases: creases.map((m) => ({ edge: m.now[0]!, before: m.before[0]! })) } };
     } catch {
@@ -203,7 +210,7 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
     let full = 0;
     for (let k = 0; k < 8; k++) {
       const to = at.map((x, i) => x + (k & (1 << i) ? thin : -thin)) as V;
-      const part = R.measureVolume(here.intersect(R.makeBox(at.map((x, i) => Math.min(x, to[i]!)) as V, at.map((x, i) => Math.max(x, to[i]!)) as V))) / thin ** 3;
+      const part = volumeOf(here.intersect(R.makeBox(at.map((x, i) => Math.min(x, to[i]!)) as V, at.map((x, i) => Math.max(x, to[i]!)) as V))) / thin ** 3;
       if (part > 1 - 1e-6) full++;
       else if (part > 1e-6) return NaN;
     }
@@ -256,7 +263,7 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
     /** How much of it is material. */
     const full = (...where: Parameters<typeof block>): number => {
       const all = block(...where);
-      return R.measureVolume(near.intersect(all)) / R.measureVolume(all);
+      return volumeOf(near.intersect(all)) / volumeOf(all);
     };
     const corners = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([su, sv]) => ({ su, sv, tip: full([0, su * thin], [0, sv * thin]) }));
     const [ones, noughts] = [corners.filter((c) => c.tip > 1 - 1e-6), corners.filter((c) => c.tip < 1e-6)];
@@ -286,7 +293,7 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
   /** What both take up, if it is thicker than what the engine takes for nothing. */
   function both(a: Shape, b: Shape): Shape | undefined {
     const c = a.intersect(b) as Shape;
-    const [volume, area] = [R.measureVolume(c), R.measureArea(c)];
+    const [volume, area] = [volumeOf(c), areaOf(c)];
     return volume > same * area ? c : (c.delete(), undefined);
   }
 
@@ -303,7 +310,7 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
       const c = both(p, q);
       return (c?.solids ?? []).map((s) => {
         const [from, to] = s.boundingBox.bounds;
-        return { volume: R.measureVolume(s) / scale ** 3, box: { from: from.map((x) => x / scale) as V, to: to.map((x) => x / scale) as V } };
+        return { volume: volumeOf(s) / scale ** 3, box: { from: from.map((x) => x / scale) as V, to: to.map((x) => x / scale) as V } };
       });
     },
     // It is asked again with one of them moved a thousandth of a millimetre each way. What lies against the other goes into it then.
@@ -328,11 +335,13 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
       const long = longest(s) * m.scale;
       const fine = { tolerance: long * 5e-4, angularTolerance: 0.12 };
       const { vertices, normals, triangles } = m.shape.mesh(fine);
-      const { lines } = m.shape.meshEdges(fine);
+      const { lines, edgeGroups } = m.shape.meshEdges(fine);
+      // where a side goes all the way round, the engine has an edge where it starts and ends. Nothing is there to be seen.
+      const seams = new Set(m.shape.faces.flatMap((f) => f.edges.filter((e) => oc.BRep_Tool.IsClosed(e.wrapped, f.wrapped)).map((e) => e.hashCode)));
       const at = (xs: number[], i: number, by = 1): V => [xs[i * 3]! / by, xs[i * 3 + 1]! / by, xs[i * 3 + 2]! / by];
       return {
         corners: triangles.map((i) => at(vertices, i, m.scale)), facing: triangles.map((i) => at(normals, i)),
-        edges: Array.from({ length: lines.length / 3 }, (_, i) => at(lines, i, m.scale)),
+        edges: edgeGroups.filter((g) => !seams.has(g.edgeId)).flatMap((g) => Array.from({ length: g.count }, (_, i) => at(lines, g.start + i, m.scale))),
       };
     },
   };
@@ -341,9 +350,23 @@ export async function opencascade(wasm?: Uint8Array): Promise<Full> {
 const ends = (b: Box, scale: number): [V, V] => [0, 1].map((k) => axes.map((x) => (b[x][k as 0 | 1] as Fraction).toNumber() * scale)) as [V, V];
 
 /** A shape on its own. */
-function whole({ form: { kind, box, along } }: Exclude<Step, { do: "round" }>, scale: number): Shape {
+function whole({ form: { kind, box, along, outline } }: Exclude<Step, { do: "round" }>, scale: number): Shape {
   const [from, to] = ends(box, scale);
   if (kind === "box") return R.makeBox(from, to);
+  if (outline) {
+    const big = ([a, b]: [number, number]): [number, number] => [a * scale, b * scale];
+    const pen = R.draw(big(seen(outline[0]!).from));
+    for (const p of outline.map(seen)) if (p.arc) pen.threePointsArcTo(big(p.to), big(at(p, 0.5))); else pen.lineTo(big(p.to));
+    const k = axes.indexOf(along!);
+    if (kind === "pushed") {
+      // what is pushed from front to back is drawn on a plane that faces the front, so it starts at the back
+      const made = (pen.close().sketchOnPlane((["YZ", "XZ", "XY"] as const)[k]!) as R.Sketch).extrude(to[k]! - from[k]!) as Shape;
+      return made.translate([0, 1, 2].map((i) => (i === k ? (k === 1 ? to[i]! : from[i]!) : 0)) as V);
+    }
+    const up = (pen.close().sketchOnPlane("XZ") as R.Sketch).revolve() as Shape;
+    const lies = k === 2 ? up : up.rotate(k ? -90 : 90, [0, 0, 0], k ? [1, 0, 0] : [0, 1, 0]);
+    return lies.translate(from.map((f, i) => (i === k ? 0 : (f + to[i]!) / 2)) as V);
+  }
   const middle = from.map((f, i) => (f + to[i]!) / 2) as V;
   if (kind === "ball") return R.makeSphere((to[0] - from[0]) / 2).translate(middle);
   const i = axes.indexOf(along!);

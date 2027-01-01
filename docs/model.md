@@ -53,6 +53,45 @@ A shape used in this way **takes up no space of its own** (G10). It can be
 `endless` in a direction, has places like any other, and can be placed by
 relations. So a hole has an axis, and that axis can be spoken of.
 
+### 3.1 Outlines
+
+An **outline** is lines that go round something flat, end to end. Each has a name, and says where it ends, seen from where it starts:
+
+```
+an outline spun round, standing, 82 mm across, 95 mm high
+  starts on the axis
+  foot: straight, out
+  heel: an arc, 12 mm out and 12 mm up, tangent to foot and wall
+  wall: straight, up
+```
+
+| Word | Means |
+|---|---|
+| `straight` | The shortest line between its ends |
+| `an arc` | Part of a circle. It is settled by its two ends and the way it goes at one of them |
+| `tangent to A` | It goes the same way as A where they meet |
+| **pushed** | Every point of the outline goes as far, the one way that is said. What they pass through is the solid |
+| **spun** | Every point goes once round the axis. `out` is away from the axis, and `in` toward it |
+| **carried along a line** | A flat shape, square to the line, goes from its start to its end, and does not twist about it. The [Mug](../examples/mug.3d)'s handle. Not read yet |
+| **hollow out S from A, leaving t** | What is further than t inside every side of S is taken away, and A is left open. The Mug's body. Not read yet |
+
+A line goes the ways that it names and no other. How far can be left out if it follows from the rest. An arc has no word for its radius, as its ends and one
+direction settle that, and a radius besides would be a second way to say the same.
+
+### 3.2 What takes the place of an edge
+
+Three words, by what a cut across the edge shows:
+
+| Word | A cut across shows | Said with |
+|---|---|---|
+| `round` | An arc, tangent to both sides | Its radius |
+| `bevel` | A straight line | How far from the edge it leaves each side. Not read yet |
+| `blend` | A parabola, tangent to both sides | The same. Not read yet |
+
+So each has a formula, and no engine is asked what it thinks is smooth (F24). The parabola is the simplest curve that is settled by where it leaves each side and by being tangent
+there. It is a spline with three points, and the third is where the two tangents meet. An arc can do that only if it leaves both sides at the same distance. Of the Mug's handle, `10 mm along the handle, 6 mm along the wall`
+is taken at each angle round the handle. Where three such strips meet at a corner is not settled.
+
 ## 4. Spaces, directions and places
 
 **Directions.** A space has six: right and left, back and front, up and down.
@@ -69,7 +108,8 @@ turns it.
 | box | top, bottom, left, right, front, back; an edge by its two sides, "the top back edge"; a corner by its three; the middle |
 | cylinder, cone | its axis, its side, its two ends, the middle; top, left and so on are the outermost there is in that direction |
 | ball | its surface, its middle |
-| line | its start and end, its middle |
+| outline, pushed or spun | each of its lines, which is a side, by its name; top, left and so on are the outermost there is in that direction; its axis, if it is spun |
+| line | its start and end, its middle; of one that is drawn, its lines by their names |
 | made from others | the places of the shapes it was made from, by their names; the edge "where A meets B" |
 | a whole model | those of the smallest box round it |
 
@@ -157,7 +197,7 @@ them out, and a solver is another. Neither changes what a model means.
 
 **Worked out from the start:** where every element faces along the directions of
 its space, each relation of position or size is a linear equation in one of
-three directions. Eight of the eleven examples need little more than that before
+three directions. So are the ends of an outline's lines, and from those an arc follows without a root. Ten of the fourteen examples need little more than that before
 anything turns. The first solver does only this, exactly ([reference.md](reference.md)).
 
 ### 5.2 What the tool says of a model
@@ -241,10 +281,13 @@ list. When to use one, and to show what, is for vivace-visualization (G3).
    | `round the lid's edges` | All twelve, those underneath too | Those that can be seen |
    | `round the lid's top front edge`, once the upright edges are rounded | That one, which stops at the rounded corners | It goes on round them, as CAD programs have it |
    | `at most 2.4 m long` | Its longest side, whichever way that lies | From left to right |
+   | `an arc, 4 mm in` | It ends level with where it starts | How far it goes up or down is left open, as what is not said is elsewhere |
+   | `82 mm across`, of something spun | Twice as far as it goes out | How far the outline itself goes across |
+   | `hollow out the body, leaving 4 mm` | Walls 4 mm thick, measured square to them | 4 mm measured level, which is the same only where a wall is upright |
 6. **A model whose parts are models** has checks of its own and theirs. Which
    are tried again when it is used in a larger one?
 7. **Where a rounded edge ends.** Two edges at a corner, three in one step, and an edge that comes to a rounded corner are settled (G23). Not settled are three
    by different radii, a corner where a post stands on a plate, and an edge that runs into a hole or ends at something round. It
-   can stop there, go on or go round. Until this is settled the prototype refuses them.
+   can stop there, go on or go round. Until this is settled the prototype refuses them. Nor is it settled how three blends meet at a corner (3.2).
 8. **Roots** (G17). How a model names the objects that others must be connected to, and
    which parts belong to which. Until then there is one structure, the largest.

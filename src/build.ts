@@ -3,12 +3,17 @@
 
 import type { Fraction } from "./fraction.ts";
 import { meant, type Problem, told } from "./outline.ts";
-import { type Allowance, type Change, type Definition, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, type Way, wholeNumber } from "./read.ts";
-import { type Axis, axisOf, type Kind as ShapeKind, listed, type Names, type Place, readSentence, type Sentence, type Side, sides, spokenOf, type Term } from "./sentence.ts";
+import { type Allowance, type Change, type Definition, type Hinge, type Left, type Material, type Pattern, type Refusal, type Said, type ShapeLine, type SizeLine, type Toward, type Way, wholeNumber } from "./read.ts";
+import { aKind, alongAxis, type Axis, axisOf, type Kind as ShapeKind, listed, type Names, type Place, readSentence, type Sentence, type Side, sides, spokenOf, type Term } from "./sentence.ts";
 import { type Amount, isA, type Kind, readAmount, say } from "./units.ts";
 
 export interface Size extends SizeLine { changed: boolean }
-export interface Shape { name: string; at: number; kind: ShapeKind; along?: Axis; endless?: boolean; dimensions: { by: Term; which: Way }[]; allowance?: Allowance }
+export interface Shape { name: string; at: number; kind: ShapeKind; along?: Axis; endless?: boolean; dimensions: { by: Term; which: Way }[]; allowance?: Allowance; outline?: Outline }
+/** One line of an outline. `off`: of an arc, which way it goes at its start or its end: a direction, or that of the line beside it there.
+ *  `also`: the line at its other end that it is to go on into without a corner, which is a test. */
+export interface Drawn { name: string; at: number; go: { toward: Toward; by?: Term }[]; arc?: { at: "start" | "end"; off: { toward: Toward } | { line: string }; also?: string } }
+/** `starts`: how far from the axis it starts, if it is spun, or that it starts and ends on the axis. Any other ends where it starts. */
+export interface Outline { lines: Drawn[]; starts?: Term | "axis" }
 export type Step = { do: "start" | "add" | "keep" | "cut"; shape: Shape } | Rounding;
 /** An edge, by the two sides that meet there. `round`: those of the two that are named with all their edges. */
 export interface Named { a: Place; b: Place; round?: Side[] }
@@ -21,8 +26,9 @@ export interface Part {
   steps: Step[]; madeOf?: Material; joint?: Joint;
 }
 export const shapesOf = (p: Part): Shape[] => p.steps.flatMap((s) => (s.do === "round" ? [] : [s.shape]));
-/** What in it only a full engine can make. */
-export const curved = (p: Part): Step | undefined => p.steps.find((s) => s.do === "round" || s.shape.kind === "cylinder" || (s.shape.kind === "ball" && p.steps.length > 1));
+/** Is it made of something that only a full engine can make? */
+export const beyondOwn = (kind: ShapeKind, steps: number): boolean => kind !== "box" && (kind !== "ball" || steps > 1);
+export const curved = (p: Part): Step | undefined => p.steps.find((s) => s.do === "round" || beyondOwn(s.shape.kind, p.steps.length));
 export interface Joint { to: string; at: number; hinge?: Hinge }
 /** One hinge at an angle, or every angle of all those that are named. */
 export interface Pose { called: string[]; angle?: Fraction }
@@ -113,6 +119,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     endless: (n) => !!shapes().find((p) => p.name === n)?.endless,
     madeFrom: (n) => parts.filter((p) => p.name === n).flatMap(shapesOf).map((s) => s.name),
     hollow: (n) => does(n) === "cut",
+    lines: (n) => { const s = shapes().find((p) => p.name === n); return s?.outline?.lines.map((l) => ({ name: l.name, ...square(s, l) })); },
     all: { get parts() { return named().map((p) => p.name); }, sizes: sizes.map((s) => s.name) },
   };
   /** What a line makes, once for each number or word of its pattern. */
@@ -138,7 +145,49 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     });
     for (const said of l.relations) raw.push({ said, its: name, slots });
     const { kind, along, endless, allowance } = l;
-    return { name, at: l.at, kind, dimensions, ...(along ? { along } : {}), ...(endless ? { endless } : {}), ...(allowance ? { allowance } : {}) };
+    const outline = l.outline && drawn(l, name, slots);
+    return { name, at: l.at, kind, dimensions, ...(along ? { along } : {}), ...(endless ? { endless } : {}), ...(allowance ? { allowance } : {}), ...(outline ? { outline } : {}) };
+  }
+  /** Each line of an outline goes in directions that are there, and an arc is beside what it is tangent to. */
+  function drawn(l: ShapeLine, name: string, slots: Slots): Outline | undefined {
+    const { lines, starts } = l.outline!;
+    const no = (text: string, ...at: number[]): undefined => void wrong(text, ...at);
+    if (!lines.length) return no(`${name} is an outline, and has no lines. They stand beneath it, as in "wall: straight, 20 mm up".`, l.at);
+    if (l.kind === "spun" && !starts) return no(`How far from the axis the outline of ${name} starts is not said. Say "starts on the axis", or "starts 20 mm from the axis", before its lines.`, l.at);
+    const ends = starts && !starts.by; // on the axis, and not where it starts
+    if (!ends && lines.length < 3 && !(lines.length === 2 && lines.some((x) => x.arc))) return no(`The outline of ${name} has ${lines.length > 1 ? "two straight lines" : "one line"}, which is too few to go round anything.`, l.at);
+    const across = l.kind === "spun" ? ["out", "in", ...sides.filter((d) => axisOf[d] === l.along)] as Toward[] : sides.filter((d) => axisOf[d] !== l.along);
+    const axis = (t: Toward) => (t === "out" || t === "in" ? "r" : axisOf[t]);
+    const made: Drawn[] = [];
+    for (const [i, x] of lines.entries()) {
+      const not = [...x.go.map((g) => g.toward), x.starting, x.ending].find((t) => t && !across.includes(t));
+      if (not) return no(`${name} is ${l.kind === "spun" ? `spun round an axis that runs ${alongAxis[l.along!]}` : `pushed ${l.along === "z" ? "up" : alongAxis[l.along!]}`}, so its lines go ${listed(across.map(sayToward))}. ${x.name} goes ${sayToward(not)}.`, l.at, x.at);
+      if (x.go.length > 1 && axis(x.go[0]!.toward) === axis(x.go[1]!.toward)) return no(`${x.name} cannot go both ${x.go.map((g) => sayToward(g.toward)).join(" and ")}.`, x.at);
+      const go = x.go.map(({ toward, by }) => {
+        const t = by === undefined ? undefined : length(filled(by, slots, x.at), x.at);
+        return { toward, ...(t ? { by: t } : {}) };
+      });
+      const [before, after] = [i || !ends ? lines.at(i - 1) : undefined, i < lines.length - 1 || !ends ? lines[(i + 1) % lines.length] : undefined];
+      const strange = x.smooth.find((n) => n !== before?.name && n !== after?.name);
+      if (strange) return no(`${x.name} can only be tangent to a line beside it${[before, after].some((n) => n) ? `, which ${before && after ? "are" : "is"} ${listed([before, after].flatMap((n) => (n ? [n.name] : [])))}` : ""}, and not to ${strange}.`, x.at);
+      if (x.smooth.length + (x.starting ? 1 : 0) + (x.ending ? 1 : 0) > 1 && !(x.smooth.length === 2 && !x.starting && !x.ending)) return no(`Where an arc ends and which way it goes at one end settle all of it. Of ${x.name}, two ways are said. Leave one out, or say "tangent to A and B", which tests the second.`, x.at);
+      if (x.smooth.length === 2 && x.smooth[0] === x.smooth[1]) return no(`${x.smooth[0]} is said twice.`, x.at);
+      if (x.smooth.length && before === after) return no(`${x.smooth[0]} is beside ${x.name} at both its ends. Say which way ${x.name} goes at one of them, as in "starting ${sayToward(x.go[0]!.toward)}".`, x.at);
+      const way = (n: string) => ({ at: n === before?.name ? "start" : "end", off: { line: n } }) as const;
+      made.push({ name: x.name, at: x.at, go, ...(!x.arc ? {} : { arc: x.starting ? { at: "start", off: { toward: x.starting } } : x.ending ? { at: "end", off: { toward: x.ending } } : { ...way(x.smooth[0]!), ...(x.smooth[1] ? { also: x.smooth[1] } : {}) } }) });
+    }
+    for (const x of made) { // one arc's way may hang on the next one's, and so on, but not on its own
+      const on = [x];
+      for (let y: Drawn | undefined = x; y?.arc && "line" in y.arc.off;) {
+        const next: string = y.arc.off.line;
+        y = made.find((z) => z.name === next);
+        if (y === x) return no(`${listed(on.map((z) => z.name))} are tangent ${on.length > 2 ? "round in a circle" : "to each other"}, and nothing says which way any of them goes. Say it of one, as in "starting ${sayToward(x.go[0]!.toward)}".`, ...on.map((z) => z.at));
+        if (!y || on.includes(y)) break;
+        on.push(y);
+      }
+    }
+    const first = starts?.by === undefined ? undefined : length(filled(starts.by, slots, starts.at), starts.at);
+    return { lines: made, ...(ends ? { starts: "axis" } : first ? { starts: first } : {}) };
   }
   function part(l: (typeof root.parts)[number], name: string, slots: Slots): void {
     const madeOf = l.madeOf ?? root.madeOf;
@@ -187,7 +236,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
         const step = p.steps[made];
         if (!step || step.do === "round") return wrong(`${place.of} is not one of the shapes that ${p.name} is made from.`, at);
         if (made > now) return wrong(`${place.of} comes after this, and steps are taken in the order written.`, at, step.shape.at);
-        if (step.shape.kind !== "box") return wrong(`This version rounds a straight edge, where two flat sides meet, and ${place.of} is a ${step.shape.kind}.`, at);
+        if (step.shape.kind !== "box") return wrong(`This version rounds the edges of a box, and ${place.of} is ${aKind[step.shape.kind]}.`, at);
       }
       found.push({ a: s.a, b: s.b, ...(round.length ? { round } : {}) });
     }
@@ -375,7 +424,7 @@ export function build(models: Definition[], name: string, changes: Change[] = []
       if (h && !p.plain) return wrong(`${p.name} is made from several shapes, and this version turns only a part that is one shape by its own line.`, p.joint.at);
       if (h && parts.some((x) => x.name === h.of && !x.plain)) return wrong(`${h.of} is made from several shapes. Say whose ${h.edge.join(" ")} edge it is: ${listed(names.madeFrom!(h.of) ?? [])}.`, p.joint.at);
       const no = h && parts.find(curved);
-      if (no) return wrong(`This version turns only what is made of boxes, and whole balls, and looks for overlap only with those. ${no.name} is ${no.steps.some((s) => s.do === "round") ? "rounded" : "partly round"}.`, p.joint.at, no.at);
+      if (no) return wrong(`This version turns only what is made of boxes, and whole balls, and looks for overlap only with those. ${no.name} is ${no.steps.some((s) => s.do === "round") ? "rounded" : shapesOf(no).some((s) => s.outline) ? "made from an outline" : "partly round"}.`, p.joint.at, no.at);
       if (h && (size(h.called) || called.has(h.called))) return wrong(`"${h.called}" is the name of ${size(h.called) ? "a size and of a hinge's angle" : "two hinges' angles"}.`, size(h.called)?.at ?? called.get(h.called)!, p.joint.at);
       if (h) called.set(h.called, p.joint.at);
     }
@@ -404,6 +453,16 @@ export function build(models: Definition[], name: string, changes: Change[] = []
     },
   };
 }
+
+/** The one direction that a line of an outline has a place in, and if there is none, what it does instead. */
+function square(s: Shape, { go, arc }: Drawn): { square: Axis } | { is: string } {
+  if (arc) return { is: "is an arc" };
+  if (go.length > 1) return { is: "slopes" };
+  const t = go[0]!.toward;
+  if (s.kind === "spun") return t === "out" || t === "in" ? { square: s.along! } : { is: "goes round the axis" };
+  return { square: (["x", "y", "z"] as const).find((x) => x !== s.along && x !== axisOf[t as Side])! };
+}
+export const sayToward = (t: Toward): string => (t === "top" ? "up" : t === "bottom" ? "down" : t === "out" || t === "in" ? t : `to the ${t}`);
 
 /** "its top touches ..." with the name in place of "its", for messages. */
 const tidy = (text: string, its?: string): string =>

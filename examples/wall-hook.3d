@@ -1,0 +1,36 @@
+# Pushed from one outline, which is what is seen from the side. Each line starts where the
+# one before it ends, and the last one ends where the first one starts.
+
+model Wall hook
+  about: a strip of steel bent round to hang a mug on, with two holes for screws
+
+  sizes:
+    thickness: 4 mm, from 3 to 5 mm
+
+  made of: steel, 7850 kg/m3
+
+  part hook: an outline pushed left to right, 20 mm wide
+    rear: straight, 70 mm down
+    bend: an arc, 40 mm to the front, tangent to rear and nose
+    nose: straight, 15 mm up
+    lip: straight, thickness to the back and 3 mm down
+    inner nose: straight, 12 mm down
+    inner bend: an arc, to the back, tangent to inner nose and face
+    face: straight, up
+    head: straight, thickness to the back
+    cut upper hole: a cylinder, 5 mm across, lying front to back, endless
+      its axis is centred on the hook, left to right
+      its axis is 10 mm below the hook's top
+    cut lower hole: a cylinder, 5 mm across, lying front to back, endless
+      its axis is centred on the hook, left to right
+      its axis is 30 mm below the upper hole's axis
+
+  must hold:
+    the hook's inner nose is at least 25 mm in front of the hook's face
+      because: a handle has to go in with ease
+
+  expect:
+    overall: 20 mm wide, 40 mm deep, 90 mm high
+    the hook's volume is 11046.8 mm3
+    the hook's surface is 6949.5 mm2
+    mass is 86.7 g

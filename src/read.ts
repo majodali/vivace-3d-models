@@ -2,7 +2,7 @@
 
 import { Fraction } from "./fraction.ts";
 import { outline, type Line, type Problem } from "./outline.ts";
-import { type Axis, axisOf, type Kind, reserved, type Side, sides } from "./sentence.ts";
+import { type Axis, alongAxis, axisOf, type Kind, reserved, type Side, sides } from "./sentence.ts";
 import { type Amount, isA, readAmount } from "./units.ts";
 
 /** "for n from 1 to 5", or "for side in left, right". */
@@ -18,10 +18,21 @@ export interface Dimension { by: string; which: Way }
 export interface Allowance { from: Fraction; to: Fraction; which: Way; at: number }
 export interface ShapeLine {
   name: string; at: number; pattern?: Pattern; kind: Kind; dimensions: Dimension[]; relations: Said[];
-  /** Of a cylinder: which way its axis runs, and whether it has no ends. */
+  /** Which way a cylinder's axis runs, or what an outline is spun round or pushed along. And whether it has no ends. */
   along?: Axis; endless?: boolean;
   allowance?: Allowance;
+  outline?: OutlineLines;
 }
+/** Of something spun round an axis, out is away from that, and in is toward it. */
+export type Toward = Side | "out" | "in";
+/** One line of an outline: how far it goes, in one direction or two, and of an arc which way it goes at its start or its end. `smooth`: the lines
+ *  beside it that it goes on from, or into, without a corner. */
+export interface DrawnLine {
+  name: string; at: number; arc: boolean; go: { toward: Toward; by?: string }[];
+  starting?: Toward; ending?: Toward; smooth: string[];
+}
+/** `starts`: how far from the axis, of an outline that is spun. */
+export interface OutlineLines { lines: DrawnLine[]; starts?: { at: number; by?: string } }
 /** What is done to make a part, in the order written. */
 export type StepLine = { do: "start" | "add" | "keep" | "cut"; shape: ShapeLine } | { do: "round"; edge: string; by: string; at: number; pattern?: Pattern };
 export interface PartLine {
@@ -197,8 +208,10 @@ export function read(source: string): File {
     }
     for (const u of l.under) {
       const of = /^made of:\s*(.*)$/.exec(u.text);
-      const no = /^(looks|chamfer|hollow out)\b/.exec(u.text);
+      const no = /^(looks|chamfer|bevel|blend|mirror|hollow out)\b/.exec(u.text);
+      const first = plain && p.steps[0]?.do === "start" ? p.steps[0].shape : undefined;
       if (of) { nothingUnder(u); const m = material(of[1]!, u); if (m) p.madeOf = m; }
+      else if (first && (/^[^:]+: (straight|an arc)\b|^starts\b/.test(u.text) || (first.outline && !no && !/^(start with|add|keep within|cut|round|fixed|hinged|allowance|relations)\b/.test(u.text))) && drawn(first, u)) continue;
       else if (/^(start with|add|keep within|cut)\b/.test(u.text)) step(p, u);
       else if (/^round\b/.test(u.text)) rounding(p, u);
       else if (/^(fixed|hinged) to\b/.test(u.text)) joint(p, u);
@@ -217,32 +230,86 @@ export function read(source: string): File {
     const { text: name, pattern: p } = pattern(head, l);
     if (!goodName(name, l, what)) return undefined;
     const [first, ...rest] = text.split(/\s*,\s*/);
-    const kind = (["box", "ball", "cylinder"] as const).find((k) => first === `a ${k}`);
-    if (!kind) return void wrong(`"${first}" is not a shape this version can make. It makes a box, a ball and a cylinder.`, l);
-    const s: ShapeLine = { name, at: l.at, kind, dimensions: [], relations: [], ...(p ? { pattern: p } : {}) };
+    const drawn = /^an outline (?:(spun) round|pushed (left to right|front to back|up))$/.exec(first!);
+    const kind = drawn ? (drawn[1] ? "spun" : "pushed") : (["box", "ball", "cylinder"] as const).find((k) => first === `a ${k}`);
+    if (!kind && /^an outline\b/.test(first!)) return void wrong(`"${first}" does not say what is done with it. It is "an outline spun round", or "an outline pushed left to right", "pushed front to back" or "pushed up".`, l);
+    if (!kind) return void wrong(`"${first}" is not a shape this version can make. It makes a box, a ball, a cylinder, and an outline that is pushed or spun round.`, l);
+    const s: ShapeLine = { name, at: l.at, kind, dimensions: [], relations: [], ...(p ? { pattern: p } : {}), ...(drawn ? { outline: { lines: [] } } : {}) };
+    if (drawn?.[2]) s.along = drawn[2] === "up" ? "z" : (Object.keys(alongAxis) as Axis[]).find((x) => alongAxis[x] === drawn[2])!;
+    const round = kind === "cylinder" || kind === "spun"; // about an axis
     for (const r of rest) {
       const way = /^standing$|^lying (front to back|left to right)$/.exec(r);
-      if (kind === "cylinder" && way) {
+      if (kind === "pushed" && way) return void wrong(`"${name}" is pushed ${drawn![2]}, and that says which way it lies.`, l);
+      if (round && way) {
         if (s.along) wrong(`Which way "${name}" lies is said twice.`, l);
         s.along = !way[1] ? "z" : way[1] === "front to back" ? "y" : "x";
         continue;
       }
       if (r === "endless") {
-        if (kind !== "cylinder") return void wrong(`This version makes a cylinder endless, along its axis, and not ${first}.`, l);
+        if (kind !== "cylinder" && kind !== "pushed") return void wrong(`This version makes a cylinder endless, along its axis, or an outline that is pushed, and not ${first}.`, l);
         s.endless = true;
         continue;
       }
-      const [, by, which] = ({ box: /^(.+) (wide|deep|high)$/, ball: /^(.+) (across)$/, cylinder: /^(.+) (across|long|high)$/ }[kind].exec(r) ?? []) as (string | undefined)[];
-      if (!by) wrong({ box: `"${r}" does not say how wide, deep or high the box is, as "18 mm wide" does.`, ball: `"${r}" does not say how big the ball is, as "16 mm across" does.`, cylinder: `"${r}" does not say how big the cylinder is or which way it lies, as "8 mm across", "20 mm high", "standing" and "lying front to back" do.` }[kind], l);
-      else if (s.dimensions.some((x) => x.which === which || (which !== "across" && x.which !== "across" && kind === "cylinder"))) wrong(`How ${which} "${name}" is, is said twice.`, l);
+      const [, by, which] = ((round ? /^(.+) (across|long|high)$/ : kind === "ball" ? /^(.+) (across)$/ : /^(.+) (wide|deep|high)$/).exec(r) ?? []) as (string | undefined)[];
+      if (!by) wrong(round ? `"${r}" does not say how big the ${kind === "spun" ? "outline" : kind} is or which way it lies, as "8 mm across", "20 mm high", "standing" and "lying front to back" do.`
+        : kind === "ball" ? `"${r}" does not say how big the ball is, as "16 mm across" does.` : `"${r}" does not say how wide, deep or high the ${kind === "pushed" ? "outline" : kind} is, as "18 mm wide" does.`, l);
+      else if (s.dimensions.some((x) => x.which === which || (which !== "across" && x.which !== "across" && round))) wrong(`How ${which} "${name}" is, is said twice.`, l);
       else s.dimensions.push({ by, which: which as Way });
     }
-    if (kind !== "cylinder") return s;
+    if (kind === "pushed") {
+      const long = s.endless && s.dimensions.find((x) => x.which === ({ x: "wide", y: "deep", z: "high" } as const)[s.along!]);
+      return long ? void wrong(`"${name}" is endless, and is also ${long.by} ${long.which}.`, l) : s;
+    }
+    if (!round) return s;
     const length = s.dimensions.find((x) => x.which !== "across");
-    if (!s.along) return void wrong(`Which way the cylinder "${name}" lies is not said. Say "standing", "lying front to back" or "lying left to right".`, l);
+    if (!s.along) return void wrong(`Which way the ${kind === "spun" ? "outline" : kind} "${name}" lies is not said. Say "standing", "lying front to back" or "lying left to right".`, l);
     if (s.endless && length) return void wrong(`"${name}" is endless, and is also ${length.by} ${length.which}.`, l);
     if (length?.which === "high" && s.along !== "z") return void wrong(`"${name}" lies, so how high it is, is how far it is across. Say "${length.by} long" of the way that it lies.`, l);
     return s;
+  }
+
+  /** "wall: straight, 20 mm up", "heel: an arc, 12 mm out and 12 mm up, tangent to foot" or "starts on the axis", beneath an outline. Is it such a line? */
+  function drawn(s: ShapeLine, l: Line): boolean {
+    const m = /^([^:]+): (straight|an arc)\b(?:, (.*))?(.*)$/.exec(l.text);
+    const starts = /^starts\b(.*)$/.exec(l.text);
+    const [, head, other] = /^([^:]+): (.*)$/.exec(l.text) ?? [];
+    if (!m && !starts && !(s.outline && head)) return false;
+    nothingUnder(l);
+    const no = (text: string, ...at: (number | Line)[]) => (wrong(text, ...at, l), true);
+    if (!s.outline) return no(`${s.name} is not an outline, so it has no lines of its own.`);
+    if (starts) {
+      if (s.kind !== "spun") return no(`${s.name} is pushed, so its outline starts where its relations put it. What an outline that is spun says is how far from the axis it starts.`);
+      const [, by] = /^ (.+) from the axis$/.exec(starts[1]!) ?? [];
+      if (!by && starts[1] !== " on the axis") return no(`This is written "starts on the axis", or "starts 20 mm from the axis".`);
+      if (s.outline.starts) return no(`Where the outline of ${s.name} starts is said twice.`, s.outline.starts.at);
+      if (s.outline.lines.length) return no(`Where the outline starts comes before its lines.`);
+      return (s.outline.starts = { at: l.at, ...(by ? { by } : {}) }), true;
+    }
+    if (!m || m[4]) return no(`"${other}" is not a line that this version draws. It draws "wall: straight, 20 mm up" and "heel: an arc, 12 mm out and 12 mm up, tangent to wall".`);
+    const [name, arc, rest = ""] = [m[1]!, m[2] !== "straight", m[3]];
+    if (/^(start|end|middle|axis|side|edges?)$/.test(name)) return no(`"${name}" cannot be the name of a line, because it is what a place is called.`);
+    if (!goodName(name, l, "line")) return true;
+    const same = s.outline.lines.find((x) => x.name === name);
+    if (same) return no(`The outline of ${s.name} has two lines called "${name}".`, same.at);
+    const way = "out|in|up|down|to the (?:left|right|front|back)";
+    const toward = (t: string): Toward => (({ up: "top", down: "bottom" }) as Record<string, Side>)[t] ?? (t.replace("to the ", "") as Toward);
+    const [first = "", ...more] = rest.split(", ");
+    const go = new RegExp(`^(?:(\\S.*?) )??(${way})(?: and (?:(\\S.*?) )??(${way}))?$`).exec(first);
+    if (!go) return no(first ? `"${first}" does not say where ${name} goes, as "20 mm up", "to the right" and "12 mm out and 12 mm up" do.` : `Where ${name} goes is not said. It is said as "20 mm up", "to the right" or "12 mm out and 12 mm up".`);
+    // an amount that stands before both can be meant for both. One that stands before the second only cannot
+    if (go[4] && go[1] && !go[3]) return no(`"${first}" can be read in two ways: ${go[1]} can be how far it goes ${go[2]}, or how long it is. Say how far it goes each way, or "${go[4]} and ${go[1]} ${go[2]}" if how far it goes ${go[4]} is to be worked out.`);
+    const line: DrawnLine = { name, at: l.at, arc, smooth: [], go: [{ toward: toward(go[2]!), ...(go[1] ? { by: go[1] } : {}) }, ...(go[4] ? [{ toward: toward(go[4]), ...(go[3] ? { by: go[3] } : {}) }] : [])] };
+    for (const r of more) {
+      const tangent = /^tangent to (?:the )?(.+?)(?: and (?:the )?(.+))?$/.exec(r);
+      const sets = new RegExp(`^(starting|ending) (${way})$`).exec(r);
+      if (!arc) return no(tangent ? `${name} is straight, so it has no need to be tangent. Say of the arc beside it that it is tangent to ${name}.` : `"${r}" is not something this version can read of a straight line.`);
+      if (tangent && !line.smooth.length) line.smooth = [tangent[1]!, ...(tangent[2] ? [tangent[2]] : [])];
+      else if (sets && !line[sets[1] as "starting"]) line[sets[1] as "starting"] = toward(sets[2]!);
+      else return no(tangent || sets ? `"${r}" is said of ${name}, which has such a word already.` : `"${r}" is not something this version can read of an arc. An arc says where it ends, and which way it goes at one end: "tangent to" the line beside it, or "starting up" or "ending to the left".`);
+    }
+    if (arc && !line.smooth.length && !line.starting && !line.ending) return no(`Many arcs go that way, flat ones and deep ones. Say which way ${name} goes at one end: "tangent to" the line beside it, or "starting up" or "ending to the left".`);
+    s.outline.lines.push(line);
+    return true;
   }
 
   function step(p: PartLine, l: Line): void {
@@ -258,7 +325,7 @@ export function read(source: string): File {
     if (!made) return;
     if (made.endless && (does === "start" || does === "add")) return wrong(`${p.name} would have no ends. Only what is cut away, or what a part is kept within, can be endless.`, l);
     if (does === "start" && made.pattern) return wrong(`${p.name} starts with one shape. The others are added.`, l);
-    for (const u of l.under) if (/^allowance\b/.test(u.text)) allowance(made, u); else made.relations.push(said(u, false));
+    for (const u of l.under) if (/^allowance\b/.test(u.text)) allowance(made, u); else if (!drawn(made, u)) made.relations.push(said(u, false));
     delete p.spoiled;
     p.steps.push({ do: does, shape: made });
   }
@@ -285,6 +352,7 @@ export function read(source: string): File {
     if (from.kind !== "length" || to.kind !== "length") return wrong(`An allowance is a length, and this is ${isA[from.kind !== "length" ? from.kind : to.kind]}.`, l);
     if (from.value.compare(to.value) >= 0) return wrong(`An allowance goes from the least to the most, as in "-0.1 to +0.1 mm wide".`, l);
     const which = m[3] as Way;
+    if (s.outline) return wrong(`This version reads an allowance of a box, a ball and a cylinder, and ${s.name} is an outline.`, l);
     if (s.allowance) return wrong(`${s.name} has two allowances. This version reads one for each shape.`, s.allowance.at, l);
     if (!s.dimensions.some((d) => d.which === which)) return wrong(`The line of ${s.name} does not say how ${which} it is, so there is nothing that this allows more or less of.`, s.at, l);
     s.allowance = { from: from.value, to: to.value, which, at: l.at };
